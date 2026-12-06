@@ -31,6 +31,19 @@ body {
   color: inherit;
 }
 
+/* Docs page: code column uses light blue on brand blue — default ::selection is nearly invisible */
+.envoy-docs-page ::selection {
+  background: rgb(255 255 255 / 38%);
+  color: #06245f;
+}
+
+.envoy-docs-page pre,
+.envoy-docs-page code {
+  -webkit-user-select: text;
+  user-select: text;
+  cursor: text;
+}
+
 @keyframes envoy-fiber-beam {
   to {
     stroke-dashoffset: -2400;

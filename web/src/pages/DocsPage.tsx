@@ -116,6 +116,41 @@ export default function DocsPage() {
                 ))}
               </dl>
             ) : null}
+            {block.table ? (
+              <div className="mt-4 overflow-x-auto rounded-sm border border-white/10">
+                <table className="w-full min-w-[36rem] border-collapse text-left text-sm">
+                  <thead>
+                    <tr className="border-b border-white/10 bg-black/15">
+                      {block.table.headers.map((header) => (
+                        <th
+                          key={header}
+                          scope="col"
+                          className="px-4 py-2.5 font-medium text-white/90 first:font-mono first:text-xs first:text-[#9ec4ff]"
+                        >
+                          {header}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-white/10 text-white/75">
+                    {block.table.rows.map((row, rowIndex) => (
+                      <tr key={rowIndex}>
+                        {row.map((cell, cellIndex) => (
+                          <td
+                            key={cellIndex}
+                            className={`px-4 py-2.5 align-top leading-6 ${
+                              cellIndex === 0 ? "font-mono text-xs text-[#9ec4ff]" : ""
+                            }`}
+                          >
+                            {cell}
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : null}
             {block.code ? (
               <pre className="mt-4 overflow-x-auto rounded-sm border border-white/10 bg-black/20 px-4 py-3 font-mono text-xs leading-relaxed whitespace-pre-wrap break-words text-[#9ec4ff]">
                 <code>{block.code}</code>
@@ -155,14 +190,14 @@ export default function DocsPage() {
           </button>
         ))}
       </div>
-      <pre className="min-h-0 flex-1 overflow-auto px-4 py-5 font-mono text-[12px] leading-relaxed break-words whitespace-pre-wrap text-[#9ec4ff] sm:px-5">
-        <code>{sample}</code>
+      <pre className="min-h-0 flex-1 select-text overflow-auto px-4 py-5 font-mono text-[12px] leading-relaxed break-words whitespace-pre-wrap text-[#9ec4ff] sm:px-5">
+        <code className="select-text">{sample}</code>
       </pre>
     </aside>
   );
 
   return (
-    <main className="relative flex h-svh flex-col overflow-hidden bg-[#0A4BD6] pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] text-white">
+    <main className="envoy-docs-page relative flex h-svh flex-col overflow-hidden bg-[#0A4BD6] pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] text-white">
       <div className="relative z-10 flex h-full min-h-0 flex-col lg:hidden">
         <header className="flex shrink-0 items-center gap-2 border-b border-white/10 px-3 py-2">
           <button

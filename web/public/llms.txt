@@ -7,7 +7,7 @@ Access is by invitation. An administrator creates accounts and sets their sendin
 ## Pages
 
 - [Overview](/): what Envoy does, with examples of domains, API keys and delivery events.
-- [Documentation](/docs): API reference for authentication, domains, sending and SES event ingestion.
+- [Documentation](/docs): API reference plus an abstract app-integration guide (env vars, /send, DNS, optional webhooks).
 - [Request access](/request-access): form to ask an administrator for an account.
 - [Console sign-in](/console/login): sign-in page for existing accounts.
 

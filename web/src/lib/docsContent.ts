@@ -2,6 +2,7 @@ export type DocLang = "curl" | "python" | "node";
 
 export type DocId =
   | "getting-started"
+  | "app-integration"
   | "authentication"
   | "api-keys"
   | "domains"
@@ -18,6 +19,7 @@ export type DocBlock = {
   paragraphs?: string[];
   items?: string[];
   rows?: Array<[string, string]>;
+  table?: { headers: string[]; rows: string[][] };
   code?: string;
 };
 
@@ -31,6 +33,7 @@ export type DocSection = {
 
 export const DOC_NAV: Array<{ id: DocId; label: string }> = [
   { id: "getting-started", label: "Getting started" },
+  { id: "app-integration", label: "App integration" },
   { id: "authentication", label: "Authentication" },
   { id: "api-keys", label: "API keys" },
   { id: "domains", label: "Domains" },
@@ -86,16 +89,118 @@ export const DOC_SECTIONS: Record<DocId, DocSection> = {
     ],
     bullets: [
       "Base URL: https://<your-envoy-host>/api/v1",
-      "Console: JWT from POST /auth/login",
-      "Sending: Authorization: Bearer envoy_live_…",
-      "All bodies are JSON, all times are UTC",
+      "Your app sends mail with an API key only — see App integration",
+      "Console: JWT from POST /auth/login (humans, not /send)",
+      "All bodies are JSON; field names use snake_case; times are UTC",
+    ],
+  },
+
+  "app-integration": {
+    kicker: "App integration",
+    title: "Wire your backend to Envoy (abstract checklist).",
+    lead: "Typical pattern: your admin or product backend calls Envoy over HTTPS with a server-side API key. End-user login for your app stays in your own auth stack — there is no OAuth flow from your app into Envoy. Optional: Envoy posts delivery events to an HTTPS route you host.",
+    blocks: [
+      {
+        heading: "Connection model",
+        items: [
+          "App → Envoy: POST …/api/v1/send with Authorization: Bearer <API key> (required to send).",
+          "Optional Envoy → app: POST https://app.example.com/api/webhooks/envoy (delivery events).",
+          "Console JWTs are for operators in the Envoy UI — never ship them to browsers or mobile clients for sending.",
+        ],
+      },
+      {
+        heading: "Environment variables (your app server)",
+        paragraphs: [
+          "Store secrets only on the server. Never expose the API key as NEXT_PUBLIC_* or in client bundles.",
+          "From priority in many apps: MAIL_FROM → ENVOY_FROM → code default (e.g. My Org <noreply@example.com>). Reply-To: MAIL_REPLY_TO → ENVOY_REPLY_TO → noreply@example.com.",
+        ],
+        table: {
+          headers: ["Variable", "Required to send?", "Role", "Example"],
+          rows: [
+            ["ENVOY_API_KEY", "Yes", "Live or sandbox key from Console → API keys", "envoy_live_…"],
+            ["ENVOY_API_URL", "No", "API base (include /api/v1 if that is your convention)", "https://envoy.example.com/api/v1"],
+            ["MAIL_FROM", "No", "Default From header", "My Org <noreply@example.com>"],
+            ["ENVOY_FROM", "No", "Same if MAIL_FROM unset", "My Org <noreply@example.com>"],
+            ["MAIL_REPLY_TO", "No", "Default Reply-To", "support@example.com"],
+            ["ENVOY_REPLY_TO", "No", "Same if MAIL_REPLY_TO unset", "support@example.com"],
+            ["ENVOY_WEBHOOK_SECRET", "No", "Verify inbound Envoy events (whsec_… from Console → Webhooks)", "whsec_…"],
+          ],
+        },
+      },
+      {
+        heading: "POST /api/v1/send",
+        paragraphs: [
+          "If ENVOY_API_URL is https://api.example.com/api/v1, the send URL is https://api.example.com/api/v1/send. If you store only the host, append /api/v1/send.",
+        ],
+        code: `Authorization: Bearer <ENVOY_API_KEY>
+Content-Type: application/json`,
+        rows: [
+          ["from", "Optional. Name <email@verified-domain> — see Domains"],
+          ["to", "Required. String or string array"],
+          ["subject", "Required. Keep within your product limits (Envoy allows up to 998 chars)"],
+          ["text / html", "At least one body field"],
+          ["reply_to", "Optional. String or list (up to 5)"],
+        ],
+      },
+      {
+        heading: "Responses",
+        items: [
+          "Success: HTTP 202 with {\"message_id\":\"…\",\"status\":\"queued\"} (or status sent when the provider returns inside the same request).",
+          "Auth error: {\"detail\":\"Invalid API key\"} or similar — surface a safe message in your admin UI, never echo the key.",
+          "Validation: 422 with detail — unverified From domain, suppressed recipient, missing html/text, etc.",
+          "Quota: 429 {\"detail\":\"Send quota exceeded.\"} — backoff and retry.",
+        ],
+      },
+      {
+        heading: "Domain and DNS (before production From)",
+        items: [
+          "In Console → Domains, add example.com (or a dedicated mail subdomain) and connect at least one provider.",
+          "Publish every SPF, DKIM and DMARC record Envoy shows; run Verify until status is verified.",
+          "Align MAIL_FROM / from with an address on that verified domain (e.g. noreply@example.com).",
+          "Sandbox keys (envoy_test_…) log sends without calling providers — use them in staging.",
+          "Public contact addresses (hello@example.com) can differ from the technical sender (noreply@example.com).",
+        ],
+      },
+      {
+        heading: "Inbound webhook (optional)",
+        paragraphs: [
+          "Sending does not require a webhook. Register one in Console → Webhooks when you want email.delivered, email.bounced, and related events in your app.",
+          "With ENVOY_WEBHOOK_SECRET: HMAC-SHA256 over \"<timestamp>.<raw body>\"; headers X-Envoy-Signature (t=…,v1=…), X-Envoy-Timestamp, X-Envoy-Delivery, X-Envoy-Event. Deduplicate on X-Envoy-Delivery for ~10 minutes. Reject if |now − t| > 300 s.",
+          "Some teams accept Authorization: Bearer <same API key> on a custom route during development only — prefer the signed webhook secret in production.",
+        ],
+      },
+      {
+        heading: "Smoke test",
+        items: [
+          "Set ENVOY_API_KEY on the server and redeploy (or restart the process).",
+          "curl or a small script: POST /send to you@example.com with a sandbox or live key.",
+          "Confirm message_id in the JSON response and the message in the inbox (live key + verified domain).",
+        ],
+      },
+      {
+        heading: "Operator checklist (Envoy host)",
+        items: [
+          "Console URL and steps to create a live vs sandbox API key.",
+          "Default public API base URL for this deployment.",
+          "Official /send schema and error shapes (this page + OpenAPI in non-production).",
+          "Domain verification and DNS record values per provider.",
+          "Webhook secret format, event types, and sample JSON payloads.",
+          "Separate keys for staging and production.",
+        ],
+      },
+    ],
+    bullets: [
+      "Replace example.com with the customer domain in project-specific runbooks",
+      "API key → /send only; JWT → console only",
+      "202 = accepted, not delivered",
+      "Details: Domains, Sending, Webhooks",
     ],
   },
 
   authentication: {
     kicker: "Authentication",
     title: "Two credentials. Never interchangeable.",
-    lead: "The console uses a short-lived JWT. Sending uses an API key. Both go in Authorization: Bearer, but a key cannot open the console and a console token cannot call /send.",
+    lead: "The console uses a short-lived JWT for people. Sending uses an API key for servers. Both use Authorization: Bearer, but they are not interchangeable — your product’s end-user auth (OIDC, sessions, etc.) stays outside Envoy.",
     blocks: [
       {
         heading: "Sign in",
@@ -215,7 +320,7 @@ export const DOC_SECTIONS: Record<DocId, DocSection> = {
   domains: {
     kicker: "Domains",
     title: "A domain sends only once its DNS is verified.",
-    lead: "Each domain is linked to one or more sending tools. Envoy creates the domain in each tool, collects their DNS records, and keeps both sides in sync.",
+    lead: "Each domain is linked to one or more sending tools. Envoy creates the domain in each tool, collects their DNS records, and keeps both sides in sync. Your app may only send From addresses on a verified domain of the account that owns the API key.",
     blocks: [
       {
         heading: "Connect",
@@ -274,8 +379,16 @@ export const DOC_SECTIONS: Record<DocId, DocSection> = {
   sending: {
     kicker: "Sending",
     title: "POST /send. Checked, logged, sent.",
-    lead: "The send route takes an API key, validates the message, writes a log, and sends through the first working tool. The response carries Envoy's message_id.",
+    lead: "The send route takes an API key, validates the message, writes a log, and sends through the first working tool. The response carries Envoy's message_id. From your application server, use the same contract documented in App integration.",
     blocks: [
+      {
+        heading: "HTTP request",
+        paragraphs: [
+          "POST {base}/send where {base} is your deployment’s /api/v1 prefix (e.g. https://envoy.example.com/api/v1/send).",
+        ],
+        code: `Authorization: Bearer envoy_live_…
+Content-Type: application/json`,
+      },
       {
         heading: "Body",
         rows: [
@@ -415,7 +528,7 @@ export const DOC_SECTIONS: Record<DocId, DocSection> = {
   webhooks: {
     kicker: "Webhooks",
     title: "Envoy calls you. Signed, timestamped, once.",
-    lead: "There are two directions. Tools (SES, Resend, Brevo, Mailtrap) call Envoy with delivery results. Envoy then calls the HTTPS endpoints you registered.",
+    lead: "There are two directions. Tools (SES, Resend, Brevo, Mailtrap) call Envoy with delivery results. Envoy then calls the HTTPS endpoints you registered. Outbound /send works without any webhook; webhooks are for asynchronous events your app chooses to handle.",
     blocks: [
       {
         heading: "Your endpoints",
@@ -627,6 +740,59 @@ print(httpx.get(f"{base}/ready", timeout=5).json())`,
     node: `const base = "${BASE}";
 console.log(await (await fetch(\`\${base}/health\`)).json());
 console.log(await (await fetch(\`\${base}/ready\`)).json());`,
+  },
+  "app-integration": {
+    curl: `# Server env: ENVOY_API_KEY, optional ENVOY_API_URL=https://envoy.example.com/api/v1
+curl -sS -X POST \${ENVOY_API_URL:-https://envoy.example.com/api/v1}/send \\
+  -H "Authorization: Bearer $ENVOY_API_KEY" \\
+  -H "Content-Type: application/json" \\
+  -d '{
+    "from": "My Org <noreply@example.com>",
+    "to": ["you@example.com"],
+    "subject": "Envoy smoke test",
+    "text": "If you read this, /send works.",
+    "reply_to": "support@example.com"
+  }'
+# 202 {"message_id":"…","status":"queued"}`,
+    python: `import os
+import httpx
+
+base = os.environ.get("ENVOY_API_URL", "https://envoy.example.com/api/v1").rstrip("/")
+key = os.environ["ENVOY_API_KEY"]
+from_addr = os.environ.get("MAIL_FROM", "My Org <noreply@example.com>")
+reply = os.environ.get("MAIL_REPLY_TO", "support@example.com")
+
+r = httpx.post(
+    f"{base}/send",
+    headers={"Authorization": f"Bearer {key}"},
+    json={
+        "from": from_addr,
+        "to": ["you@example.com"],
+        "subject": "Envoy smoke test",
+        "text": "If you read this, /send works.",
+        "reply_to": reply,
+    },
+    timeout=30,
+)
+r.raise_for_status()
+print(r.json())`,
+    node: `const base = (process.env.ENVOY_API_URL ?? "https://envoy.example.com/api/v1").replace(/\\/$/, "");
+const key = process.env.ENVOY_API_KEY;
+if (!key) throw new Error("ENVOY_API_KEY is required");
+
+const res = await fetch(\`\${base}/send\`, {
+  method: "POST",
+  headers: { Authorization: \`Bearer \${key}\`, "Content-Type": "application/json" },
+  body: JSON.stringify({
+    from: process.env.MAIL_FROM ?? "My Org <noreply@example.com>",
+    to: ["you@example.com"],
+    subject: "Envoy smoke test",
+    text: "If you read this, /send works.",
+    reply_to: process.env.MAIL_REPLY_TO ?? "support@example.com",
+  }),
+});
+if (!res.ok) throw new Error(await res.text());
+console.log(await res.json());`,
   },
   authentication: {
     curl: `# Sign in

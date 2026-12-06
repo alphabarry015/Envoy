@@ -107,6 +107,8 @@ const NAV: Array<{
   },
 ];
 
+const CONSOLE_HOME = "/console/overview";
+
 const PAGE_META: Record<AdminView, { title: string; description: string }> = {
   overview: {
     title: "Overview",
@@ -321,7 +323,7 @@ export default function AdminLayout() {
             {!immersive ? (
               <aside className="hidden h-full w-60 shrink-0 flex-col border-r border-neutral-200 bg-neutral-50 px-5 py-6 lg:flex lg:px-6 lg:py-8">
                 <Link
-                  to="/"
+                  to={CONSOLE_HOME}
                   className="mb-6 flex shrink-0 items-center gap-2.5 px-1 py-1"
                 >
                   <span
@@ -457,7 +459,7 @@ export default function AdminLayout() {
                 <aside className="relative flex h-full w-[min(18rem,88vw)] flex-col border-r border-neutral-200 bg-neutral-50 px-5 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))]">
                   <div className="mb-4 flex items-center justify-between">
                     <Link
-                      to="/"
+                      to={CONSOLE_HOME}
                       className="flex items-center gap-2.5 px-1 py-1"
                       onClick={() => setNavOpen(false)}
                     >
