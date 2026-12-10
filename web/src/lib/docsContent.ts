@@ -49,8 +49,8 @@ export const DOC_NAV: Array<{ id: DocId; label: string }> = [
 export const DOC_SECTIONS: Record<DocId, DocSection> = {
   "getting-started": {
     kicker: "Getting started",
-    title: "One API. Four sending tools. Your accounts.",
-    lead: "Envoy is an HTTP API that sends transactional email through Amazon SES, Resend, Brevo or Mailtrap. Your app calls Envoy. Envoy checks the request, writes a log, picks a tool, and sends. Delivery results come back through webhooks.",
+    title: "One API. Verified domains. Delivered mail.",
+    lead: "Envoy is an HTTP API for transactional email on managed delivery infrastructure. Your app calls Envoy. Envoy checks the request, writes a log, routes the message, and sends. Delivery results come back through webhooks.",
     blocks: [
       {
         heading: "How a send works",
@@ -58,14 +58,14 @@ export const DOC_SECTIONS: Record<DocId, DocSection> = {
           "Your app calls POST /api/v1/send with an API key.",
           "Envoy checks the key, the sender domain, the suppression list and the quotas.",
           "Envoy writes a log row with status queued.",
-          "Envoy sends through the first available tool. If it fails, the next tool takes over.",
-          "The tool reports delivered, bounced or complained. Envoy updates the log and calls your webhook.",
+          "Envoy sends through the first available delivery path. If it fails, failover tries the next configured route.",
+          "Delivery infrastructure reports delivered, bounced or complained. Envoy updates the log and calls your webhook.",
         ],
       },
       {
         heading: "What you own",
         paragraphs: [
-          "The AWS, Resend, Brevo and Mailtrap accounts stay yours. You pay them directly. Envoy stores users, domains, API keys, logs, templates, the suppression list and your webhook endpoints in Postgres.",
+          "On the hosted platform, delivery capacity is operated by Flowen Agency LLC. Envoy stores users, domains, API keys, logs, templates, the suppression list and your webhook endpoints securely.",
           "Receivers trust a message because of DNS, not because of the API. DKIM proves the domain signed the message. SPF lists the servers allowed to send for it. DMARC says what to do when those checks fail. Envoy gives you the records. You publish them at your DNS host.",
         ],
       },
@@ -73,7 +73,7 @@ export const DOC_SECTIONS: Record<DocId, DocSection> = {
         heading: "First send in five steps",
         items: [
           "An admin invites you. Open the link, set a password (10+ characters), sign in.",
-          "Console → Domains → add your domain and pick the tools that should send for it.",
+          "Console → Domains → add your domain and connect it for sending.",
           "Publish every DNS record shown. Wait for the status to turn verified.",
           "Console → API keys → create a live key with the send scope. Copy it now: it is shown once.",
           "Call POST /api/v1/send with Authorization: Bearer envoy_live_….",
@@ -231,7 +231,7 @@ Content-Type: application/json`,
       {
         heading: "Invites",
         paragraphs: [
-          "There is no public sign-up and there is a single admin account. The admin calls POST /auth/invite with the email, quotas and the tool used to send the invite (ses, resend, brevo or mailtrap). The link expires after INVITE_TOKEN_EXPIRE_HOURS (48 by default) and works once.",
+          "There is no public sign-up and there is a single admin account. The admin calls POST /auth/invite with the email, quotas and which delivery path sends the invitation email. The link expires after INVITE_TOKEN_EXPIRE_HOURS (48 by default) and works once.",
           "POST /auth/accept-invite with {token, password, password_confirm} activates the account and returns a session. Passwords need 10 to 72 bytes (bcrypt limit).",
           "Forgot password: POST /auth/password/forgot with {email} always answers 202 and, for an active account, emails a 6-digit code valid 15 minutes. POST /auth/password/verify-code checks {email, code}, then POST /auth/password/reset with {email, code, new_password, new_password_confirm} sets the password and signs out every session. Five wrong codes cancel the code.",
         ],
@@ -284,7 +284,7 @@ Content-Type: application/json`,
           ["scopes", "send, domains, logs. /send needs send"],
           ["daily_quota", "Optional cap per UTC day, ≥ 1"],
           ["monthly_quota", "Optional cap per UTC month, ≥ 1"],
-          ["preferred_provider", "Optional: ses, resend, brevo or mailtrap. Tried first for this key"],
+          ["preferred_provider", "Optional delivery path id. Tried first for this key when set"],
         ],
       },
       {
@@ -320,14 +320,14 @@ Content-Type: application/json`,
   domains: {
     kicker: "Domains",
     title: "A domain sends only once its DNS is verified.",
-    lead: "Each domain is linked to one or more sending tools. Envoy creates the domain in each tool, collects their DNS records, and keeps both sides in sync. Your app may only send From addresses on a verified domain of the account that owns the API key.",
+    lead: "Each domain is registered for sending on Envoy's delivery stack. We collect the DNS records you need to publish and keep verification status in sync. Your app may only send From addresses on a verified domain of the account that owns the API key.",
     blocks: [
       {
         heading: "Connect",
         paragraphs: [
-          "POST /api/v1/domains with {\"name\":\"mail.acme.io\",\"providers\":[\"ses\",\"resend\"]}. The name is lowercased, the trailing dot removed, wildcards refused. providers defaults to [\"ses\"].",
-          "For SES, Envoy generates a DKIM key pair (BYODKIM) and stores the private key encrypted. For Resend, Brevo and Mailtrap, Envoy calls their API to create the domain and copies their records.",
-          "One domain belongs to one account. A second account gets 409. An account domain quota returns 403 when reached. A tool error returns 502 with the tool message.",
+          "POST /api/v1/domains with {\"name\":\"mail.acme.io\",\"providers\":[…]}. The name is lowercased, the trailing dot removed, wildcards refused. The providers array selects which delivery paths may send for the domain (values depend on your deployment).",
+          "Envoy generates or fetches DKIM and related records per path, stores signing material encrypted, and lists everything you must publish at your DNS host.",
+          "One domain belongs to one account. A second account gets 409. An account domain quota returns 403 when reached. A delivery error returns 502 with the provider message.",
         ],
       },
       {
@@ -351,7 +351,7 @@ Content-Type: application/json`,
       {
         heading: "Two-way sync",
         paragraphs: [
-          "Domains deleted directly in Resend, Brevo or Mailtrap are detached from Envoy. Resend pushes domain events instantly. Brevo and Mailtrap are checked when the domain list loads, and every 30 seconds while the page is open. Admins also see domains created directly in the tools.",
+          "When upstream delivery systems change domain state, Envoy reconciles on verify, on list load, and on a periodic refresh while the console is open.",
         ],
       },
       {
@@ -369,9 +369,8 @@ Content-Type: application/json`,
       },
     ],
     bullets: [
-      "providers: ses, resend, brevo, mailtrap",
-      "Publish every record, from every tool",
-      "verify = tools + live DNS check",
+      "Publish every record Envoy shows",
+      "verify = delivery paths + live DNS check",
       "Another user's domain answers 404",
     ],
   },
@@ -439,39 +438,35 @@ Content-Type: application/json`,
 
   providers: {
     kicker: "Providers",
-    title: "SES first. Then the next tool that works.",
-    lead: "Envoy can send through Amazon SES, Resend, Brevo and Mailtrap. The order, the on/off switch and the limits are set by an admin in Console → Providers.",
+    title: "Primary route first. Then failover.",
+    lead: "Envoy routes each send through managed delivery paths. Policy, failover order, and limits are configured for your environment. Admins inspect status in Console → Providers.",
     blocks: [
       {
         heading: "Routing",
         items: [
-          "Default policy ses_first: SES when configured, then the fallback list (FALLBACK_EMAIL_PROVIDERS).",
-          "A key with preferred_provider tries that tool first.",
-          "A disabled or unconfigured tool is skipped.",
-          "On error, Envoy moves to the next tool automatically. The log keeps the tool that actually sent.",
+          "A default policy picks the primary path when healthy, then tries configured fallbacks.",
+          "An API key with preferred_provider tries that path first.",
+          "Disabled or unavailable paths are skipped.",
+          "On error, Envoy moves to the next path automatically. The log records which path actually sent.",
         ],
       },
       {
-        heading: "Configuration",
-        rows: [
-          ["Amazon SES", "AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_REGION, AWS_SES_CONFIGURATION_SET"],
-          ["Resend", "RESEND_API_KEY, WEBHOOK_SECRET_RESEND (whsec_…)"],
-          ["Brevo", "BREVO_API_KEY, WEBHOOK_SECRET_BREVO"],
-          ["Mailtrap", "MAILTRAP_API_TOKEN, WEBHOOK_SECRET_MAILTRAP"],
-        ],
-      },
-      {
-        heading: "Provider pages",
+        heading: "Hosted platform",
         paragraphs: [
-          "GET /providers shows each tool: connected or not, sends today and this month, and domain counts (linked in Envoy vs offered by the tool). Only admins see usage and domain numbers. GET /providers/{id} (admin) adds recent sends and the webhook link. POST /providers/{id}/webhook creates or repairs the tool webhook through its real API.",
+          "On envoy.flowenagency.com, delivery infrastructure is operated by Flowen Agency LLC. You do not connect third-party sending accounts for basic sending—verify domains, create keys, and call /send.",
+        ],
+      },
+      {
+        heading: "Provider API (operators)",
+        paragraphs: [
+          "GET /providers lists each delivery path: connected or not, sends today and this month, and domain counts. GET /providers/{id} (admin) adds recent sends and webhook status. PATCH /providers adjusts order and limits where your deployment exposes them.",
         ],
       },
     ],
     bullets: [
-      "Order and limits: PATCH /providers (admin)",
-      "Failover is automatic",
-      "Each tool needs its own webhook secret",
+      "Failover is automatic when multiple paths exist",
       "Usage numbers are admin-only",
+      "See Console → Providers for live status",
     ],
   },
 
@@ -528,7 +523,7 @@ Content-Type: application/json`,
   webhooks: {
     kicker: "Webhooks",
     title: "Envoy calls you. Signed, timestamped, once.",
-    lead: "There are two directions. Tools (SES, Resend, Brevo, Mailtrap) call Envoy with delivery results. Envoy then calls the HTTPS endpoints you registered. Outbound /send works without any webhook; webhooks are for asynchronous events your app chooses to handle.",
+    lead: "There are two directions. Delivery infrastructure reports results to Envoy. Envoy then calls the HTTPS endpoints you registered. Outbound /send works without any webhook; webhooks are for asynchronous events your app chooses to handle.",
     blocks: [
       {
         heading: "Your endpoints",
@@ -552,7 +547,7 @@ Content-Type: application/json`,
           ["X-Envoy-Timestamp", "Unix seconds when Envoy signed it"],
           ["X-Envoy-Signature", "t=<timestamp>,v1=<hex HMAC-SHA256>"],
         ],
-        code: `{"id":"<delivery uuid>","type":"email.delivered","created_at":"2026-11-08T21:00:00+00:00","data":{"email_id":"…","message_id":"…","provider":"ses"}}`,
+        code: `{"id":"<delivery uuid>","type":"email.delivered","created_at":"2026-11-08T21:00:00+00:00","data":{"email_id":"…","message_id":"…","provider":"…"}}`,
       },
       {
         heading: "Verify every request",
@@ -576,10 +571,9 @@ Content-Type: application/json`,
         ],
       },
       {
-        heading: "Incoming from tools",
+        heading: "Incoming delivery events",
         paragraphs: [
-          "POST /webhooks/ses receives Amazon SNS. Envoy checks the SNS signature with the AWS certificate, the topic (SES_SNS_TOPIC_ARNS or your AWS account) and the age (1 hour). SubscriptionConfirmation is confirmed only on an official sns.<region>.amazonaws.com URL.",
-          "POST /webhooks/resend, /brevo and /mailtrap check the tool signature or token. In production a missing secret refuses the call (503). Bad signatures get 401.",
+          "Signed HTTP callbacks from delivery infrastructure hit operator-configured routes on the API. Envoy verifies signatures and timestamps before updating logs. In production, missing or invalid verification returns 401 or 503.",
         ],
       },
     ],
@@ -616,7 +610,7 @@ Content-Type: application/json`,
       {
         heading: "Fallback",
         paragraphs: [
-          "Pages that depend on tools without push events (Brevo, Mailtrap) also refresh every 30 seconds while the tab is visible.",
+          "Some console views also refresh every 30 seconds while the tab is visible when push events are not available for a given path.",
         ],
       },
     ],
@@ -646,7 +640,7 @@ Content-Type: application/json`,
         heading: "Network",
         items: [
           "Outgoing webhooks: https only, DNS resolved and checked, private/loopback/metadata IPs blocked, no redirects, 4 s timeout.",
-          "Incoming webhooks: signatures checked for every tool. SNS certificates fetched only from AWS.",
+          "Incoming webhooks: signatures checked for every delivery path.",
           "CORS limited to the console origins. No cookies.",
           "Headers: HSTS, X-Frame-Options DENY, nosniff, strict referrer, CSP frame-ancestors none, no-store on API answers.",
         ],
@@ -948,7 +942,7 @@ console.log(res.status, await res.json());`,
 curl -sS ${BASE}/api/v1/providers \\
   -H "Authorization: Bearer $ACCESS_TOKEN"
 
-# Create or repair the Resend webhook
+# Create or repair a delivery-path webhook (admin)
 curl -sS -X POST ${BASE}/api/v1/providers/resend/webhook \\
   -H "Authorization: Bearer $ACCESS_TOKEN"`,
     python: `import httpx

@@ -26,7 +26,7 @@ function buildRecords(domain: string): DnsRecord[] {
     {
       type: "TXT",
       name: domain,
-      value: "v=spf1 include:amazonses.com ~all",
+      value: "v=spf1 include:spf.envoy.mail ~all",
       purpose: "SPF",
     },
     {
@@ -68,7 +68,7 @@ export default function DomainsSection() {
             tone="dark"
             kicker="DOMAINS"
             title="Sending domains"
-            description="Adding a domain creates an Amazon SES identity with its own DKIM key. Envoy lists the DKIM, SPF and DMARC records to publish at the DNS host, then reads the verification status from SES."
+            description="Adding a domain registers it for sending with its own DKIM setup. Envoy lists the DKIM, SPF and DMARC records to publish at your DNS host, then tracks verification until you can send."
           />
         </div>
 

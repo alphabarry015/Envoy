@@ -47,7 +47,7 @@ export default function LogsSection() {
               tone="dark"
               kicker="EVENTS"
               title="Delivery events and suppression list"
-              description="The send endpoint returns a message ID and queues the message. Amazon SES reports deliveries, bounces and complaints through SNS. Envoy records each event in the logs, and adds hard-bounced or complaining addresses to the suppression list so they are skipped on later sends."
+              description="The send endpoint returns a message ID and queues the message. Delivery infrastructure reports deliveries, bounces and complaints back to Envoy. We record each event in the logs and add hard-bounced or complaining addresses to the suppression list so they are skipped on later sends."
             />
             <label className="mt-8 inline-flex cursor-pointer items-center gap-3 text-sm text-white/80">
               <input

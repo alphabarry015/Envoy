@@ -1,7 +1,7 @@
 {
   "name": "Envoy",
   "short_name": "Envoy",
-  "description": "Self-hosted transactional email infrastructure on AWS SES.",
+  "description": "Hosted transactional email platform by Flowen Agency LLC.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

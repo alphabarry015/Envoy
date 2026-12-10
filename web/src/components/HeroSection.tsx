@@ -20,16 +20,16 @@ export default function HeroSection() {
         </p>
         <div className="grid items-end gap-6 sm:gap-10 lg:grid-cols-12 lg:gap-16">
           <h1 className="max-w-4xl min-w-0 text-4xl leading-tight font-semibold tracking-tight text-white sm:text-5xl md:text-7xl lg:col-span-8">
-            Self-hosted{" "}
+            Hosted{" "}
             <span className="block">transactional email</span>
-            <span className="block">on Amazon SES</span>
+            <span className="block">built for delivery</span>
           </h1>
           <div className="flex flex-col items-start gap-8 lg:col-span-4">
             <p className="max-w-md text-base leading-relaxed text-white/80 md:text-lg">
-              Envoy is an open-source service that sends email through an
-              Amazon SES v2 account. It manages sending domains, API keys,
-              templates, delivery events and a suppression list from one
-              console.
+              Envoy is a proprietary platform operated by Flowen Agency LLC.
+              Send mail through our managed infrastructure—with sending domains,
+              API keys, templates, delivery events, and suppression in one
+              dashboard.
             </p>
             <SplitPillButton label="Request access" to="/request-access" />
           </div>

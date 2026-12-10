@@ -108,7 +108,7 @@ export default function RequestAccessPage() {
             </span>
             <span className="inline-flex items-center gap-2 rounded-sm border border-white/15 bg-white/5 px-3 py-1.5 text-xs text-white/75">
               <Server className="size-3.5 text-[#9ec4ff]" aria-hidden="true" />
-              AWS SES v2
+              Hosted delivery
             </span>
             <span className="inline-flex items-center gap-2 rounded-sm border border-white/15 bg-white/5 px-3 py-1.5 text-xs text-white/75">
               <Building2 className="size-3.5 text-[#9ec4ff]" aria-hidden="true" />

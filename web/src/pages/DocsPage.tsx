@@ -1,8 +1,9 @@
-import { ArrowLeft, Menu, X } from "lucide-react";
+import { Menu, X } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Group, Panel, Separator } from "react-resizable-panels";
 import { Link } from "react-router-dom";
 
+import EnvoyBackLink from "../components/ui/EnvoyBackLink";
 import {
   DOC_NAV as NAV,
   DOC_SAMPLES as SAMPLES,
@@ -31,21 +32,7 @@ export default function DocsPage() {
 
   const nav = (
     <aside className="flex h-full min-h-0 flex-col bg-white/5 px-4 py-4 sm:px-5 sm:py-6 lg:px-6 lg:py-8">
-      <Link
-        to="/"
-        className="group mb-6 flex shrink-0 items-center overflow-hidden rounded-sm border border-white/10 px-3 py-2.5 transition-colors hover:border-white/25 hover:bg-white/10"
-      >
-        <span className="relative flex min-h-5 w-full items-center">
-          <span className="flex items-center gap-2.5 transition-all duration-200 group-hover:-translate-y-full group-hover:opacity-0">
-            <span className="inline-block size-2 shrink-0 bg-white" aria-hidden="true" />
-            <span className="text-sm font-semibold tracking-[0.18em] text-white">ENVOY</span>
-          </span>
-          <span className="absolute inset-0 flex translate-y-full items-center gap-2 text-sm font-medium text-white opacity-0 transition-all duration-200 group-hover:translate-y-0 group-hover:opacity-100">
-            <ArrowLeft className="size-4 shrink-0" strokeWidth={2} aria-hidden="true" />
-            Retour
-          </span>
-        </span>
-      </Link>
+      <EnvoyBackLink className="mb-6" />
 
       <p className="mb-4 shrink-0 font-mono text-[11px] tracking-widest text-white/45 uppercase">
         Documentation
