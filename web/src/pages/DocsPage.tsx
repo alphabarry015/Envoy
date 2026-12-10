@@ -1,7 +1,6 @@
 import { Menu, X } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Group, Panel, Separator } from "react-resizable-panels";
-import { Link } from "react-router-dom";
 
 import EnvoyBackLink from "../components/ui/EnvoyBackLink";
 import {
