@@ -7,7 +7,7 @@ export type NavItem = {
 export const NAV_ITEMS: readonly NavItem[] = [
   { label: "Overview", to: "/", hash: "#overview" },
   { label: "Domains", to: "/", hash: "#domains" },
-  { label: "API Keys", to: "/", hash: "#api-keys" },
+  { label: "Pricing", to: "/pricing" },
   { label: "Logs", to: "/", hash: "#logs" },
   { label: "Docs", to: "/docs" },
 ];
@@ -23,6 +23,9 @@ export function isNavActive(
 ): boolean {
   if (item.to === "/docs") {
     return pathname.startsWith("/docs");
+  }
+  if (item.to === "/pricing") {
+    return pathname.startsWith("/pricing");
   }
   if (pathname !== "/") {
     return false;

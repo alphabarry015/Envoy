@@ -138,7 +138,7 @@ export default function DocsPage() {
               </div>
             ) : null}
             {block.code ? (
-              <pre className="mt-4 overflow-x-auto rounded-sm border border-white/10 bg-black/20 px-4 py-3 font-mono text-xs leading-relaxed whitespace-pre-wrap break-words text-[#9ec4ff]">
+              <pre className="mt-4 select-text overflow-x-auto rounded-sm border border-white/10 bg-black/20 px-4 py-3 font-mono text-xs leading-relaxed whitespace-pre-wrap break-words text-[#9ec4ff]">
                 <code>{block.code}</code>
               </pre>
             ) : null}
@@ -149,7 +149,7 @@ export default function DocsPage() {
         {content.bullets.map((bullet) => (
           <li
             key={bullet}
-            className="rounded-sm border border-white/10 bg-black/20 px-4 py-3 font-mono text-xs text-[#9ec4ff]"
+            className="select-text rounded-sm border border-white/10 bg-black/20 px-4 py-3 font-mono text-xs text-[#9ec4ff]"
           >
             {bullet}
           </li>

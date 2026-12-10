@@ -81,8 +81,10 @@ export default function RequestAccessPage() {
   }
 
   return (
-    <main className="relative flex min-h-svh flex-col overflow-hidden bg-[#0A4BD6] text-white">
-      <FiberField intensity={0.28} />
+    <main className="envoy-public-surface relative flex min-h-svh flex-col overflow-hidden bg-[#0A4BD6] text-white">
+      <div className="pointer-events-none absolute inset-0" aria-hidden="true">
+        <FiberField intensity={0.28} />
+      </div>
       <SiteHeader variant="overlay" />
 
       <div className="relative z-10 mx-auto grid w-full max-w-[92rem] flex-1 items-center gap-8 px-4 py-8 sm:px-5 md:gap-12 md:px-8 md:py-20 lg:grid-cols-12 lg:gap-16 lg:py-24">

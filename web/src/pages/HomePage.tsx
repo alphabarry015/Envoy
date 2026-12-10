@@ -7,7 +7,7 @@ import PixelBanner from "../components/ui/PixelBanner";
 
 export default function HomePage() {
   return (
-    <main className="bg-[#0A4BD6] text-white">
+    <main className="envoy-public-surface bg-[#0A4BD6] text-white">
       <HeroSection />
       <PixelBanner align="top" seed={11} />
       <DomainsSection />

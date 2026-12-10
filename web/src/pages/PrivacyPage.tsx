@@ -72,7 +72,7 @@ function Callout({ children }: { children: ReactNode }) {
 function MailLink() {
   return (
     <a
-      href={`mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent("Privacy — Envoy")}`}
+      href={`mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent("Privacy Envoy")}`}
       className="font-medium text-[#9ec4ff] underline-offset-4 hover:underline"
     >
       {CONTACT_EMAIL}
@@ -97,8 +97,10 @@ const TOC: Array<{ id: string; label: string }> = [
 
 export default function PrivacyPage() {
   return (
-    <main className="relative flex min-h-svh flex-col bg-[#0A4BD6] text-white">
-      <FiberField intensity={0.22} />
+    <main className="envoy-public-surface relative flex min-h-svh flex-col bg-[#0A4BD6] text-white">
+      <div className="pointer-events-none absolute inset-0" aria-hidden="true">
+        <FiberField intensity={0.22} />
+      </div>
       <SiteHeader variant="overlay" showNav={false} />
 
       <article className="relative z-10 mx-auto w-full max-w-5xl flex-1 px-4 py-10 sm:px-5 md:px-10 md:py-16 lg:max-w-6xl lg:px-12 lg:py-20">
@@ -122,7 +124,7 @@ export default function PrivacyPage() {
             >
               envoy.flowenagency.com
             </a>
-            . This policy explains how we handle personal information—for{" "}
+            . This policy explains how we handle personal information for{" "}
             <strong className="font-medium text-white">customers</strong> who use the dashboard and
             API, <strong className="font-medium text-white">visitors</strong> who browse our site or
             request access, <strong className="font-medium text-white">partners</strong> we work
@@ -159,9 +161,9 @@ export default function PrivacyPage() {
               {(
                 [
                   ["customers", "You have an Envoy account and send mail through our API or console."],
-                  ["visitors", "You browse our marketing site, read the docs, or submit a request-access form."],
+                  ["visitors", "You browse our marketing site, read the docs, or submit a request access form."],
                   ["partners", "You provide infrastructure, payments, or professional services to Flowen Agency LLC."],
-                  ["recipients", "You received an email sent by one of our customers through Envoy—not from us directly."],
+                  ["recipients", "You received an email sent by one of our customers through Envoy, not from us directly."],
                 ] as const
               ).map(([id, text]) => {
                 const meta = AUDIENCE[id];
@@ -197,7 +199,7 @@ export default function PrivacyPage() {
             </p>
             <p>
               <strong className="font-medium text-white">Access requests (visitors).</strong> If you
-              submit the request-access form, we collect the details you provide (such as name,
+              submit the request access form, we collect the details you provide (such as name,
               email, organization, volume, and use case) to review your application and contact you.
             </p>
             <p>
@@ -217,7 +219,7 @@ export default function PrivacyPage() {
               <strong className="font-medium text-white">Partner and vendor data (partners).</strong>{" "}
               If you work with us as a supplier or integration partner, we collect business contact
               details, contractual information, and limited technical logs needed to operate the
-              relationship—separate from end-customer mailboxes.
+              relationship, separate from end customer mailboxes.
             </p>
             <p>
               <strong className="font-medium text-white">Usage and technical data (all site users).</strong>{" "}
@@ -254,9 +256,9 @@ export default function PrivacyPage() {
             </p>
             <p>
               <strong className="font-medium text-white">Messages from Envoy to you (customers & visitors).</strong>{" "}
-              We send service email about your account or request—for example confirmations, password
+              We send service email about your account or request, for example confirmations, password
               resets, billing notices, access decisions, and important service updates. These are
-              part of the service, not third-party ads.
+              part of the service, not third party ads.
             </p>
             <p>
               Any marketing email <em>from Flowen Agency LLC</em> requires your prior consent and
@@ -264,8 +266,8 @@ export default function PrivacyPage() {
             </p>
             <p>
               <strong className="font-medium text-white">Messages from our customers (recipients).</strong>{" "}
-              If you received mail because a business uses Envoy, that business—not Flowen Agency
-              LLC—decided to contact you. Contact that sender to opt out or exercise your rights
+              If you received mail because a business uses Envoy, that business, not Flowen Agency
+              LLC, decided to contact you. Contact that sender to opt out or exercise your rights
               regarding their mailing. Our Acceptable Use Policy requires customers to honor consent
               and prohibits unsolicited bulk email and purchased or rented lists; we suspend accounts
               that violate it.
@@ -279,7 +281,7 @@ export default function PrivacyPage() {
             </p>
             <ul className="list-disc space-y-2 pl-5">
               <li>
-                When an address hard-bounces or a recipient files a spam complaint, that address is
+                When an address hard bounces or a recipient files a spam complaint, that address is
                 automatically suppressed for the sending customer and is not emailed again through
                 that customer&apos;s account.
               </li>
@@ -298,7 +300,7 @@ export default function PrivacyPage() {
             <p>We share information only as needed to provide and operate Envoy:</p>
             <p>
               <strong className="font-medium text-white">Infrastructure providers.</strong> We use
-              trusted cloud and email-delivery vendors to send, deliver, and host the platform. They
+              trusted cloud and email delivery vendors to send, deliver, and host the platform. They
               process data on our behalf under contractual and security commitments.
             </p>
             <p>
@@ -316,7 +318,7 @@ export default function PrivacyPage() {
 
           <Section id="retention" title="6. Data retention" audiences={["customers", "visitors"]}>
             <p>
-              We keep account information while your account is active. Access-request data is kept
+              We keep account information while your account is active. Access request data is kept
               for as long as needed to process your application and maintain a record of decisions.
               Email content and event data are kept only as long as needed to operate the service,
               provide delivery history, handle bounces and complaints, and meet legal obligations.

@@ -8,6 +8,7 @@ Access is by invitation. An administrator creates accounts and sets their sendin
 
 - [Overview](/): what Envoy does, with examples of domains, API keys and delivery events.
 - [Documentation](/docs): API reference plus an app-integration guide (env vars, /send, DNS, optional webhooks).
+- [Pricing](/pricing): Free (limited live + sandbox), Pro ($9/month, coming soon), Enterprise (contact).
 - [Request access](/request-access): form to ask for an account.
 - [Console sign-in](/console/login): sign-in page for existing accounts.
 - [Privacy](/privacy): privacy policy for the hosted service.

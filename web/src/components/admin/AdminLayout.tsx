@@ -319,7 +319,7 @@ export default function AdminLayout() {
       >
         <RealtimeBridge />
         <main className="relative flex h-svh flex-col overflow-hidden bg-[#0A4BD6] pt-[env(safe-area-inset-top)] text-neutral-950">
-          <div className="relative z-10 flex min-h-0 w-full flex-1 bg-white pb-[env(safe-area-inset-bottom)]">
+          <div className="envoy-console-surface relative z-10 flex min-h-0 w-full flex-1 bg-white pb-[env(safe-area-inset-bottom)]">
             {!immersive ? (
               <aside className="hidden h-full w-60 shrink-0 flex-col border-r border-neutral-200 bg-neutral-50 px-5 py-6 lg:flex lg:px-6 lg:py-8">
                 <Link

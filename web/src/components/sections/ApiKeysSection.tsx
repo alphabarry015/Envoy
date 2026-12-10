@@ -52,10 +52,10 @@ export default function ApiKeysSection() {
   }
 
   return (
-    <section id="api-keys" className="relative scroll-mt-8 overflow-hidden bg-[#0A4BD6] py-14 text-white md:py-28">
+    <section id="api-keys" className="relative isolate scroll-mt-8 overflow-hidden bg-[#0A4BD6] py-14 text-white md:py-28">
       <PixelAccents variant={1} />
-      <div className="relative z-10 mx-auto grid w-full max-w-[92rem] gap-8 px-4 sm:gap-12 sm:px-5 md:px-8 lg:grid-cols-12 lg:gap-16">
-        <div className="lg:col-span-5">
+      <div className="relative z-0 mx-auto grid w-full max-w-[92rem] gap-8 px-4 sm:gap-12 sm:px-5 md:px-8 lg:grid-cols-12 lg:gap-16">
+        <div className="relative z-10 lg:col-span-5">
           <SectionHeader
             tone="dark"
             kicker="API KEYS"

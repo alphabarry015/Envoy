@@ -24,23 +24,52 @@ body {
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  -webkit-user-select: text;
+  user-select: text;
 }
 
-::selection {
-  background: rgba(10, 75, 214, 0.24);
-  color: inherit;
-}
-
-/* Docs page: code column uses light blue on brand blue — default ::selection is nearly invisible */
-.envoy-docs-page ::selection {
+/* Brand-blue pages: light highlight (dark-blue ::selection was invisible on #0a4bd6) */
+::selection,
+::-moz-selection {
   background: rgb(255 255 255 / 38%);
   color: #06245f;
 }
 
-.envoy-docs-page pre,
-.envoy-docs-page code {
+.envoy-public-surface ::selection,
+.envoy-public-surface ::-moz-selection,
+.envoy-docs-page ::selection,
+.envoy-docs-page ::-moz-selection {
+  background: rgb(255 255 255 / 38%);
+  color: #06245f;
+}
+
+.envoy-public-surface {
   -webkit-user-select: text;
   user-select: text;
+}
+
+.envoy-console-surface {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.envoy-console-surface :where(pre, code, table, td, th, dt, dd) {
+  cursor: auto;
+}
+
+.envoy-console-surface ::selection,
+.envoy-console-surface ::-moz-selection {
+  background: rgb(10 75 214 / 22%);
+  color: inherit;
+}
+
+.envoy-docs-page :where(article, pre, code, table, th, td, dt, dd) {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.envoy-docs-page pre,
+.envoy-docs-page code {
   cursor: text;
 }
 

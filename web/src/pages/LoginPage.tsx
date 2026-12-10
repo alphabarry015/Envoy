@@ -173,8 +173,10 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="relative flex min-h-svh flex-col overflow-hidden bg-[#0A4BD6] text-white">
-      <FiberField intensity={0.28} />
+    <main className="envoy-public-surface relative flex min-h-svh flex-col overflow-hidden bg-[#0A4BD6] text-white">
+      <div className="pointer-events-none absolute inset-0" aria-hidden="true">
+        <FiberField intensity={0.28} />
+      </div>
       <SiteHeader variant="overlay" />
 
       <div className="relative z-10 mx-auto flex w-full max-w-3xl flex-1 flex-col justify-start px-4 py-8 sm:px-5 md:px-8 md:py-16">

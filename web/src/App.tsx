@@ -12,6 +12,7 @@ const LoginPage = lazy(() => import("./pages/LoginPage"));
 const AcceptInvitePage = lazy(() => import("./pages/AcceptInvitePage"));
 const RequestAccessPage = lazy(() => import("./pages/RequestAccessPage"));
 const PrivacyPage = lazy(() => import("./pages/PrivacyPage"));
+const PricingPage = lazy(() => import("./pages/PricingPage"));
 const DomainsPanel = lazy(() => import("./components/admin/DomainsPanel"));
 const DomainDetailPage = lazy(
   () => import("./components/admin/DomainDetailPage"),
@@ -83,6 +84,7 @@ export default function App() {
             <Route path="settings" element={<SettingsPage />} />
           </Route>
           <Route path="/request-access" element={<RequestAccessPage />} />
+          <Route path="/pricing" element={<PricingPage />} />
           <Route path="/privacy" element={<PrivacyPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

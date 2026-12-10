@@ -22,9 +22,9 @@ const VARIANTS: Array<{ left: Square[]; right: Square[] }> = [
   },
   {
     left: [
-      { x: 64, y: 24, size: 64, color: 4 },
-      { x: 8, y: 52, size: 40, color: 2 },
-      { x: 96, y: 68, size: 28, color: 3 },
+      { x: 0, y: 10, size: 48, color: 2 },
+      { x: 8, y: 58, size: 40, color: 2 },
+      { x: 96, y: 72, size: 28, color: 3 },
     ],
     right: [
       { x: 0, y: 14, size: 36, color: 3 },
@@ -70,7 +70,7 @@ export default function PixelAccents({ variant = 0 }: PixelAccentsProps) {
 
   return (
     <div
-      className="pointer-events-none absolute inset-0 z-0 opacity-[0.12] md:opacity-100"
+      className="pointer-events-none absolute inset-0 -z-10 opacity-[0.12] md:opacity-100"
       aria-hidden="true"
     >
       {set.left.map((square, index) => (

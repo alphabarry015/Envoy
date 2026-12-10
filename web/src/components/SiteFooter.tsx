@@ -12,6 +12,9 @@ export default function SiteFooter() {
           <Link to="/console/login" className="hover:text-white">
             Console
           </Link>
+          <Link to="/pricing" className="hover:text-white">
+            Pricing
+          </Link>
           <Link to="/request-access" className="hover:text-white">
             Request access
           </Link>

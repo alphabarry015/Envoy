@@ -6,7 +6,7 @@ export default function HeroSection() {
   return (
     <section
       id="overview"
-      className="relative flex min-h-svh flex-col overflow-hidden bg-[#0A4BD6] text-white"
+      className="envoy-public-surface relative flex min-h-svh flex-col overflow-hidden bg-[#0A4BD6] text-white"
     >
       <div className="pointer-events-none absolute inset-0 max-md:opacity-35">
         <FiberField />

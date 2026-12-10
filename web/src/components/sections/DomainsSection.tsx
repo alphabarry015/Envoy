@@ -60,7 +60,7 @@ export default function DomainsSection() {
   }
 
   return (
-    <section id="domains" className="relative scroll-mt-8 overflow-hidden bg-[#0A4BD6] pt-16 pb-14 text-white md:pt-40 md:pb-28">
+    <section id="domains" className="relative isolate scroll-mt-8 overflow-hidden bg-[#0A4BD6] pt-16 pb-14 text-white md:pt-40 md:pb-28">
       <PixelAccents variant={0} />
       <div className="relative z-10 mx-auto grid w-full max-w-[92rem] gap-8 px-4 sm:gap-12 sm:px-5 md:px-8 lg:grid-cols-12 lg:gap-16">
         <div className="lg:col-span-5">

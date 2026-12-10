@@ -38,7 +38,7 @@ export default function LogsSection() {
   const [showSuppression, setShowSuppression] = useState(true);
 
   return (
-    <section id="logs" className="relative scroll-mt-8 overflow-hidden bg-[#0A4BD6] py-14 text-white md:py-28">
+    <section id="logs" className="relative isolate scroll-mt-8 overflow-hidden bg-[#0A4BD6] py-14 text-white md:py-28">
       <PixelAccents variant={2} />
       <div className="relative z-10 mx-auto w-full max-w-[92rem] px-4 sm:px-5 md:px-8">
         <div className="grid gap-8 sm:gap-12 lg:grid-cols-12 lg:gap-16">

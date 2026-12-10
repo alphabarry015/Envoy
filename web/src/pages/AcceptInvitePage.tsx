@@ -44,8 +44,10 @@ export default function AcceptInvitePage() {
   }
 
   return (
-    <main className="relative flex min-h-svh flex-col overflow-hidden bg-[#0A4BD6] text-white">
-      <FiberField intensity={0.28} />
+    <main className="envoy-public-surface relative flex min-h-svh flex-col overflow-hidden bg-[#0A4BD6] text-white">
+      <div className="pointer-events-none absolute inset-0" aria-hidden="true">
+        <FiberField intensity={0.28} />
+      </div>
       <SiteHeader variant="overlay" />
       <div className="relative z-10 mx-auto flex w-full max-w-lg flex-1 items-center px-4 py-8 sm:px-5">
         <div className="w-full rounded-sm border border-white/15 bg-[#0839B0]/80 p-6 md:p-8">
