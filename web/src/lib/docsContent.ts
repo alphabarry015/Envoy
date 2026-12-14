@@ -165,6 +165,7 @@ Content-Type: application/json`,
         heading: "Inbound webhook (optional)",
         paragraphs: [
           "Sending does not require a webhook. Register one in Console → Webhooks when you want email.delivered, email.bounced, and related events in your app.",
+          "Production Envoy cannot call http://localhost. The endpoint URL must be HTTPS and reachable from the public internet (ngrok, Cloudflare Tunnel, etc.). Sending email from your machine goes through your backend and POST /api/v1/send; webhooks go the other way—Envoy POSTs to the URL you register in the console—so use a public URL, not bare localhost.",
           "With ENVOY_WEBHOOK_SECRET: HMAC-SHA256 over \"<timestamp>.<raw body>\"; headers X-Envoy-Signature (t=…,v1=…), X-Envoy-Timestamp, X-Envoy-Delivery, X-Envoy-Event. Deduplicate on X-Envoy-Delivery for ~10 minutes. Reject if |now − t| > 300 s.",
           "Some teams accept Authorization: Bearer <same API key> on a custom route during development only — prefer the signed webhook secret in production.",
         ],
@@ -528,7 +529,8 @@ Content-Type: application/json`,
       {
         heading: "Your endpoints",
         paragraphs: [
-          "POST /api/v1/webhooks with {name, url, events, providers?}. The URL must be https (http only on localhost in development). Private, loopback and cloud metadata addresses are refused. Up to 10 endpoints per account. The signing secret (whsec_…) is returned once.",
+          "POST /api/v1/webhooks with {name, url, events, providers?}. On the hosted platform the URL must be HTTPS and reachable from the public internet—Envoy cannot call http://localhost from production. Use a tunnel (ngrok, Cloudflare Tunnel, etc.) when your app runs locally. http://localhost is accepted only when the Envoy API itself runs in development on your machine. Private, loopback and cloud metadata addresses are refused in production. Up to 10 endpoints per account. The signing secret (whsec_…) is returned once.",
+          "Sending uses POST /api/v1/send from your backend. Webhooks are outbound from Envoy to the URL you register—local development needs a public HTTPS forwarding URL, not bare localhost.",
         ],
         rows: [
           ["email.sent", "A tool accepted the message"],

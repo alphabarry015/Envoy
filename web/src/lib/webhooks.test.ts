@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { createWebhook, generateWebhookSecret, normalizeWebhookUrl } from "./webhooks";
+import {
+  createWebhook,
+  generateWebhookSecret,
+  normalizeWebhookUrl,
+  webhookUrlLooksLocal,
+} from "./webhooks";
 
 describe("normalizeWebhookUrl", () => {
   it("accepts https and local http endpoints", () => {
@@ -8,6 +13,14 @@ describe("normalizeWebhookUrl", () => {
     expect(normalizeWebhookUrl("http://localhost:4000/hooks")).toBe("http://localhost:4000/hooks");
     expect(normalizeWebhookUrl("http://hooks.acme.io/envoy")).toBeNull();
     expect(normalizeWebhookUrl("not a url")).toBeNull();
+  });
+});
+
+describe("webhookUrlLooksLocal", () => {
+  it("detects loopback hosts", () => {
+    expect(webhookUrlLooksLocal("http://localhost:3000/hooks")).toBe(true);
+    expect(webhookUrlLooksLocal("https://127.0.0.1/webhook")).toBe(true);
+    expect(webhookUrlLooksLocal("https://hooks.example.com/envoy")).toBe(false);
   });
 });
 

@@ -72,6 +72,30 @@ function toPrefix(secret: string): string {
   return `${secret.slice(0, 14)}…`;
 }
 
+/** Shown when the hosted console/API cannot deliver to loopback URLs. */
+export const WEBHOOK_PUBLIC_ENDPOINT_GUIDANCE =
+  "Production Envoy cannot call http://localhost. The URL must be HTTPS and reachable from the public internet (ngrok, Cloudflare Tunnel, etc.). Sending email from your machine goes through your backend and POST /api/v1/send; webhooks go the other way—Envoy POSTs to the URL you register here—so use a public URL, not bare localhost.";
+
+export function webhookUrlLooksLocal(value: string): boolean {
+  const trimmed = value.trim();
+  if (!trimmed) return false;
+  try {
+    const host = new URL(trimmed).hostname.toLowerCase();
+    return host === "localhost" || host === "127.0.0.1" || host === "::1";
+  } catch {
+    return false;
+  }
+}
+
+/** True when webhooks must use a public HTTPS endpoint (hosted console or remote API). */
+export function needsPublicWebhookEndpoint(): boolean {
+  const remoteApi = apiUrl();
+  if (remoteApi) return true;
+  if (typeof window === "undefined") return true;
+  const host = window.location.hostname.toLowerCase();
+  return host !== "localhost" && host !== "127.0.0.1";
+}
+
 /** https endpoints, plus http on localhost for local receivers. */
 export function normalizeWebhookUrl(value: string): string | null {
   const trimmed = value.trim();

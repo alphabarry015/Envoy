@@ -13,7 +13,10 @@ import {
   deleteRemoteWebhook,
   fetchWebhooks,
   normalizeWebhookUrl,
+  needsPublicWebhookEndpoint,
   rotateRemoteWebhookSecret,
+  WEBHOOK_PUBLIC_ENDPOINT_GUIDANCE,
+  webhookUrlLooksLocal,
   setRemoteWebhookStatus,
   updateRemoteWebhook,
 } from "../../lib/webhooks";
@@ -187,7 +190,15 @@ export default function WebhooksPanel() {
       return;
     }
     if (!url) {
-      setError("Use an https URL. http is only allowed on localhost.");
+      setError(
+        needsPublicWebhookEndpoint()
+          ? "Use a public HTTPS endpoint URL. See the note above about localhost."
+          : "Use an https URL, or http on localhost when the API runs locally in development.",
+      );
+      return;
+    }
+    if (webhookUrlLooksLocal(url) && needsPublicWebhookEndpoint()) {
+      setError(WEBHOOK_PUBLIC_ENDPOINT_GUIDANCE);
       return;
     }
     if (form.events.length === 0) {
@@ -277,6 +288,9 @@ export default function WebhooksPanel() {
   const menuWebhook = menuId ? webhooks.find((webhook) => webhook.id === menuId) : null;
   const activeCount = webhooks.filter((webhook) => webhook.status === "active").length;
   const editing = Boolean(editingId);
+  const showPublicEndpointNote = needsPublicWebhookEndpoint();
+  const localUrlWarning =
+    showPublicEndpointNote && webhookUrlLooksLocal(form.url);
 
   if (loading) {
     return <PageLoading>Loading webhooks…</PageLoading>;
@@ -285,11 +299,18 @@ export default function WebhooksPanel() {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-neutral-500">
-          Endpoints receive delivery events. Each request includes X-Envoy-Event, X-Envoy-Delivery,
-          X-Envoy-Timestamp and X-Envoy-Signature (t=…,v1=…). Reject requests older than 5 minutes.
-          The signing secret is shown once.
-        </p>
+        <div className="min-w-0 max-w-3xl space-y-3">
+          <p className="text-sm text-neutral-500">
+            Endpoints receive delivery events. Each request includes X-Envoy-Event, X-Envoy-Delivery,
+            X-Envoy-Timestamp and X-Envoy-Signature (t=…,v1=…). Reject requests older than 5 minutes.
+            The signing secret is shown once.
+          </p>
+          {showPublicEndpointNote ? (
+            <p className="rounded-sm border border-[#0A4BD6]/20 bg-[#0A4BD6]/[0.04] px-4 py-3 text-sm leading-relaxed text-neutral-700">
+              {WEBHOOK_PUBLIC_ENDPOINT_GUIDANCE}
+            </p>
+          ) : null}
+        </div>
         {loadError ? <p className="w-full text-sm text-red-600">{loadError}</p> : null}
         <button type="button" onClick={openCreate} className={BTN_PRIMARY}>
           <Webhook className="size-3.5" aria-hidden="true" />
@@ -498,7 +519,16 @@ export default function WebhooksPanel() {
                           onChange={(event) => setForm((current) => ({ ...current, url: event.target.value }))}
                           placeholder="https://hooks.acme.io/envoy"
                           className={FIELD_COMPACT}
+                          aria-describedby={localUrlWarning ? "webhook-url-local-warning" : undefined}
                         />
+                        {localUrlWarning ? (
+                          <p
+                            id="webhook-url-local-warning"
+                            className="mt-2 rounded-sm border border-amber-200 bg-amber-50 px-3 py-2 text-xs leading-relaxed text-amber-950"
+                          >
+                            {WEBHOOK_PUBLIC_ENDPOINT_GUIDANCE}
+                          </p>
+                        ) : null}
                       </div>
                       <fieldset>
                         <legend className="font-mono text-[11px] tracking-widest text-neutral-400 uppercase">Events</legend>
