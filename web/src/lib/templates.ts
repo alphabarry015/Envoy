@@ -17,6 +17,8 @@ export type ConsoleTemplate = {
   alias: string;
   subject: string;
   html: string;
+  /** React Email TSX edited in code mode. */
+  reactSource: string;
   text: string;
   fromName: string;
   fromEmail: string;
@@ -39,6 +41,7 @@ const EMPTY_META = {
   status: "draft" as const,
   variables: [] as TemplateVariable[],
   document: null,
+  reactSource: "",
 };
 
 export function slugAlias(name: string): string {
@@ -50,10 +53,10 @@ export function slugAlias(name: string): string {
 }
 
 export function extractVariables(
-  template: Pick<ConsoleTemplate, "subject" | "html" | "text">,
+  template: Pick<ConsoleTemplate, "subject" | "html" | "text" | "reactSource">,
 ): string[] {
   const found = new Set<string>();
-  for (const source of [template.subject, template.html, template.text]) {
+  for (const source of [template.subject, template.html, template.text, template.reactSource]) {
     for (const match of source.matchAll(VARIABLE)) {
       found.add(match[1]!);
     }
@@ -101,6 +104,7 @@ type TemplatePayload = {
   alias: string;
   subject: string;
   html: string;
+  react_source: string;
   text: string;
   from_name: string;
   from_email: string;
@@ -129,6 +133,7 @@ function fromPayload(row: TemplatePayload): ConsoleTemplate {
     alias: row.alias,
     subject: row.subject,
     html: row.html,
+    reactSource: row.react_source ?? "",
     text: row.text,
     fromName: row.from_name,
     fromEmail: row.from_email,
@@ -147,6 +152,7 @@ function toPayload(template: ConsoleTemplate) {
     alias: template.alias,
     subject: template.subject,
     html: template.html,
+    react_source: template.reactSource,
     text: template.text,
     from_name: template.fromName,
     from_email: template.fromEmail,
@@ -218,5 +224,6 @@ function normalize(template: ConsoleTemplate): ConsoleTemplate {
       template.document && typeof template.document === "object"
         ? template.document
         : null,
+    reactSource: typeof template.reactSource === "string" ? template.reactSource : "",
   };
 }

@@ -8,7 +8,7 @@ export default function TemplateSourceEditor({
   value,
   onChange,
 }: {
-  language: "html" | "css";
+  language: "typescript" | "html" | "css";
   value: string;
   onChange: (value: string) => void;
 }) {

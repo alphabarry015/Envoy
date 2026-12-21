@@ -28,6 +28,7 @@ class TemplateWrite(BaseModel):
     alias: str = Field(min_length=1, max_length=80)
     subject: str = Field(default="", max_length=998)
     html: str = ""
+    react_source: str = ""
     text: str = ""
     from_name: str = Field(default="", max_length=120)
     from_email: str = Field(default="", max_length=320)

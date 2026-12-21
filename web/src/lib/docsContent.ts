@@ -473,14 +473,14 @@ Content-Type: application/json`,
 
   templates: {
     kicker: "Templates",
-    title: "Write once in HTML, CSS or the visual editor.",
-    lead: "Templates hold the subject, sender, preview text and body of an email. Edit them visually with blocks, or switch to code and edit HTML and CSS side by side.",
+    title: "Write once in React, or use the visual editor.",
+    lead: "Templates hold the subject, sender, preview text and body of an email. Edit visually with blocks, or switch to code and edit a React Email TSX file that compiles to HTML on save.",
     blocks: [
       {
         heading: "Two ways to edit",
         items: [
           "Visual editor: text, images, buttons, 2 to 4 columns, drag and drop. Based on React Email.",
-          "Code: HTML and CSS files in a code editor with completion and validation. CSS is inlined on save so mail clients keep the styles.",
+          "Code: a single React Email `.tsx` file using `@react-email/components`. Envoy compiles it to HTML and plain text when you save.",
           "Gallery: start from a ready-made React Email layout and adapt it.",
         ],
       },
@@ -514,7 +514,7 @@ Content-Type: application/json`,
       },
     ],
     bullets: [
-      "Visual blocks or raw HTML + CSS",
+      "Visual blocks or React Email TSX",
       "{{variable}} with typed fallbacks",
       "CSS is inlined for mail clients",
       "The code editor loads only when opened",

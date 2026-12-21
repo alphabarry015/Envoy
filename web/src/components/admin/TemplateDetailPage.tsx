@@ -79,6 +79,10 @@ import {
   slugAlias,
   updateRemoteTemplate,
 } from "../../lib/templates";
+import {
+  ensureReactSource,
+  renderReactEmailSource,
+} from "../../lib/templateReactSource";
 import { PageLoading } from "../ui/ScanLoading";
 
 const SourceEditor = lazy(() => import("./TemplateSourceEditor"));
@@ -411,8 +415,8 @@ export default function TemplateDetailPage() {
   const [loading, setLoading] = useState(true);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [empty, setEmpty] = useState(true);
-  const [showHtml, setShowHtml] = useState(false);
-  const [htmlDraft, setHtmlDraft] = useState("");
+  const [showCode, setShowCode] = useState(false);
+  const [codeDraft, setCodeDraft] = useState("");
   const [dirty, setDirty] = useState(false);
   const [previewHtml, setPreviewHtml] = useState<string | null>(null);
   const savedDocument = useRef<string | null>(null);
@@ -427,8 +431,8 @@ export default function TemplateDetailPage() {
     setLoading(true);
     setTemplate(null);
     setEmpty(true);
-    setShowHtml(false);
-    setHtmlDraft("");
+    setShowCode(false);
+    setCodeDraft("");
     setDirty(false);
     setPreviewHtml(null);
     savedDocument.current = null;
@@ -506,7 +510,7 @@ export default function TemplateDetailPage() {
   }
 
   function placeButton(alignment: "left" | "center" | "right") {
-    if (showHtml) setShowHtml(false);
+    if (showCode) setShowCode(false);
     const editor = editorRef.current?.editor;
     if (!editor) return;
     restoreCaret();
@@ -527,7 +531,7 @@ export default function TemplateDetailPage() {
   }
 
   function insert(item: SlashCommandItem) {
-    if (showHtml) setShowHtml(false);
+    if (showCode) setShowCode(false);
     const editor = editorRef.current?.editor;
     if (!editor) return;
     restoreCaret();
@@ -539,7 +543,7 @@ export default function TemplateDetailPage() {
     const token = variableToken(rawName);
     const editor = editorRef.current?.editor;
     if (!token || !editor) return;
-    if (showHtml) setShowHtml(false);
+    if (showCode) setShowCode(false);
     restoreCaret();
     editor.chain().focus().insertContent(token).run();
     setEmpty(false);
@@ -564,7 +568,7 @@ export default function TemplateDetailPage() {
   }
 
   function insertImage() {
-    if (showHtml) setShowHtml(false);
+    if (showCode) setShowCode(false);
     const editor = editorRef.current?.editor;
     if (!editor) return;
     restoreCaret();
@@ -572,15 +576,18 @@ export default function TemplateDetailPage() {
     (editor.commands as { uploadImage?: () => boolean }).uploadImage?.();
   }
 
-  function applyHtmlDraft(html: string) {
+  async function applyCodeDraft(source: string) {
+    const rendered = await renderReactEmailSource(source);
     const editor = editorRef.current?.editor;
-    if (!editor) return;
-    editor.commands.setContent(emailHtmlToEditorHtml(html), { emitUpdate: true });
-    setEmpty(editor.isEmpty);
+    if (editor) {
+      editor.commands.setContent(emailHtmlToEditorHtml(rendered.html), { emitUpdate: true });
+      setEmpty(editor.isEmpty);
+    }
     update({
-      html,
-      text: htmlToPlainText(html),
-      document: editor.getJSON(),
+      html: rendered.html,
+      text: rendered.text,
+      reactSource: source,
+      document: editor?.getJSON() ?? null,
       updatedAt: new Date().toISOString(),
     });
   }
@@ -589,21 +596,34 @@ export default function TemplateDetailPage() {
     const editor = editorRef.current?.editor;
     let html = current.html;
     let text = current.text;
-    if (showHtml) {
-      html = htmlDraft;
-      text = htmlToPlainText(htmlDraft);
-      editor?.commands.setContent(emailHtmlToEditorHtml(htmlDraft), { emitUpdate: false });
+    let reactSource = current.reactSource;
+    let document = editor?.getJSON() ?? current.document;
+    if (showCode) {
+      setSaveError(null);
+      try {
+        const rendered = await renderReactEmailSource(codeDraft);
+        html = rendered.html;
+        text = rendered.text;
+        reactSource = codeDraft;
+        document = null;
+        editor?.commands.setContent(emailHtmlToEditorHtml(html), { emitUpdate: false });
+      } catch (caught) {
+        setSaveError(
+          caught instanceof Error ? caught.message : "Could not compile React Email source.",
+        );
+        return;
+      }
     } else {
       const exported = await editorRef.current?.getEmail();
       html = exported?.html ?? html;
       text = exported?.text ?? text;
     }
-    const document = editor?.getJSON() ?? current.document;
     const nextTemplate: ConsoleTemplate = {
       ...current,
       name: current.name.trim() || "Untitled Template",
       html,
       text,
+      reactSource,
       document,
       status,
       updatedAt: new Date().toISOString(),
@@ -620,23 +640,39 @@ export default function TemplateDetailPage() {
   }
 
   async function openPreview() {
-    const html = showHtml
-      ? htmlDraft
-      : ((await editorRef.current?.getEmailHTML()) ?? current.html);
-    setPreviewHtml(html);
-  }
-
-  async function toggleHtml() {
-    if (showHtml) {
-      applyHtmlDraft(htmlDraft);
-      setShowHtml(false);
+    if (showCode) {
+      setSaveError(null);
+      try {
+        const rendered = await renderReactEmailSource(codeDraft);
+        setPreviewHtml(rendered.html);
+      } catch (caught) {
+        setSaveError(
+          caught instanceof Error ? caught.message : "Could not compile React Email source.",
+        );
+      }
       return;
     }
     const html = (await editorRef.current?.getEmailHTML()) ?? current.html;
-    setHtmlDraft(formatHtmlSource(html));
+    setPreviewHtml(html);
+  }
+
+  async function toggleCode() {
+    if (showCode) {
+      setSaveError(null);
+      try {
+        await applyCodeDraft(codeDraft);
+        setShowCode(false);
+      } catch (caught) {
+        setSaveError(
+          caught instanceof Error ? caught.message : "Could not compile React Email source.",
+        );
+      }
+      return;
+    }
+    setCodeDraft(ensureReactSource(current));
     setBlockMenu(false);
     setVariableMenu(false);
-    setShowHtml(true);
+    setShowCode(true);
   }
 
   function loadHtml(file: File) {
@@ -707,19 +743,19 @@ export default function TemplateDetailPage() {
         <p className="border-b border-red-200 bg-red-50 px-5 py-2 text-sm text-red-700">{saveError}</p>
       ) : null}
 
-      {showHtml ? (
-        <HtmlCode
+      {showCode ? (
+        <ReactCode
           name={current.alias || current.name}
-          html={htmlDraft}
+          source={codeDraft}
           onChange={(value) => {
-            setHtmlDraft(value);
+            setCodeDraft(value);
             setDirty(true);
           }}
         />
       ) : null}
 
       <div
-        className={showHtml ? "hidden" : "relative flex min-h-0 flex-1"}
+        className={showCode ? "hidden" : "relative flex min-h-0 flex-1"}
         onMouseDown={placeCaret}
       >
         <div className="pointer-events-none absolute inset-x-0 top-0 z-10 bg-white">
@@ -828,7 +864,7 @@ export default function TemplateDetailPage() {
           <BubbleMenu className="envoy-text-menu" pluginKey={textMenuKey} trigger={showFormatMenu}>
             <FormatMenu />
           </BubbleMenu>
-          {dragEditor && dragEditor.id === current.id && !showHtml ? (
+          {dragEditor && dragEditor.id === current.id && !showCode ? (
             <DragHandle
               editor={dragEditor.editor}
               className="envoy-drag-handle"
@@ -872,11 +908,11 @@ export default function TemplateDetailPage() {
       <div className="fixed top-1/2 left-3 z-20 flex -translate-y-1/2 flex-col gap-1 rounded-sm border border-neutral-200 bg-white p-1.5 text-neutral-600 shadow-sm">
         <RailButton
           label="Text"
-          pressed={!showHtml}
+          pressed={!showCode}
           onMouseDown={rememberCaret}
           onClick={() => {
-            if (showHtml) {
-              void toggleHtml();
+            if (showCode) {
+              void toggleCode();
               return;
             }
             insert(TEXT);
@@ -884,7 +920,7 @@ export default function TemplateDetailPage() {
         >
           <Type className="size-4" />
         </RailButton>
-        {!showHtml ? (
+        {!showCode ? (
           <>
         <RailButton label="Image" onMouseDown={rememberCaret} onClick={insertImage}>
           <Image className="size-4" />
@@ -999,7 +1035,7 @@ export default function TemplateDetailPage() {
         </div>
           </>
         ) : null}
-        <RailButton label="HTML" pressed={showHtml} onClick={() => void toggleHtml()}>
+        <RailButton label="React" pressed={showCode} onClick={() => void toggleCode()}>
           <CodeXml className="size-4" />
         </RailButton>
       </div>
@@ -1049,33 +1085,16 @@ function BlockChoice({
   );
 }
 
-function HtmlCode({
+function ReactCode({
   name,
-  html,
+  source,
   onChange,
 }: {
   name: string;
-  html: string;
+  source: string;
   onChange: (value: string) => void;
 }) {
   const fileName = slugAlias(name) || "template";
-  const [{ markup, stylesheet }, setParts] = useState(() => splitHtmlCss(html));
-  const partsRef = useRef({ markup, stylesheet });
-  const [file, setFile] = useState<"html" | "css">("html");
-
-  function changeMarkup(markup: string) {
-    const next = { ...partsRef.current, markup };
-    partsRef.current = next;
-    setParts(next);
-    onChange(joinHtmlCss(next.markup, next.stylesheet));
-  }
-
-  function changeStylesheet(stylesheet: string) {
-    const next = { ...partsRef.current, stylesheet };
-    partsRef.current = next;
-    setParts(next);
-    onChange(joinHtmlCss(next.markup, next.stylesheet));
-  }
 
   return (
     <div className="html-editor flex h-full min-h-0 flex-1 bg-white">
@@ -1084,134 +1103,19 @@ function HtmlCode({
         <p className="px-3 pb-2 font-mono text-[11px] tracking-widest text-neutral-400 uppercase">
           {fileName}
         </p>
-        <FileRow
-          label={`${fileName}.html`}
-          pressed={file === "html"}
-          onClick={() => setFile("html")}
-        />
-        <FileRow
-          label={`${fileName}.css`}
-          pressed={file === "css"}
-          onClick={() => setFile("css")}
-        />
+        <p className="mx-2 rounded-sm bg-[#0A4BD6]/10 px-2 py-1.5 font-mono text-xs text-[#0A4BD6]">
+          {fileName}.tsx
+        </p>
+        <p className="mt-4 px-3 text-xs leading-relaxed text-neutral-500">
+          React Email components from <code className="text-neutral-700">@react-email/components</code>.
+          Save compiles to HTML for sending.
+        </p>
       </aside>
       <Suspense fallback={<p className="px-6 py-4 text-sm text-neutral-400">Loading editor</p>}>
-        <SourceEditor
-          key={file}
-          language={file === "html" ? "html" : "css"}
-          value={file === "html" ? markup : stylesheet}
-          onChange={file === "html" ? changeMarkup : changeStylesheet}
-        />
+        <SourceEditor language="typescript" value={source} onChange={onChange} />
       </Suspense>
     </div>
   );
-}
-
-function FileRow({
-  label,
-  pressed,
-  onClick,
-}: {
-  label: string;
-  pressed: boolean;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      aria-pressed={pressed}
-      onClick={onClick}
-      className={`mx-2 rounded-sm px-2 py-1.5 text-left font-mono text-xs ${
-        pressed
-          ? "bg-[#0A4BD6]/10 text-[#0A4BD6]"
-          : "text-neutral-600 hover:bg-[#0A4BD6]/5 hover:text-[#0A4BD6]"
-      }`}
-    >
-      {label}
-    </button>
-  );
-}
-
-function splitHtmlCss(source: string): { markup: string; stylesheet: string } {
-  const doc = new DOMParser().parseFromString(source, "text/html");
-  const rules: string[] = [];
-  doc.querySelectorAll("style").forEach((style) => {
-    const text = style.textContent?.trim();
-    if (text) rules.push(text);
-    style.remove();
-  });
-  let index = 0;
-  doc.body.querySelectorAll("[style]").forEach((element) => {
-    const style = element.getAttribute("style")?.trim();
-    if (!style) return;
-    const className = `style-${index}`;
-    index += 1;
-    element.classList.add(className);
-    element.removeAttribute("style");
-    rules.push(`.${className} { ${style} }`);
-  });
-  const markup = formatHtmlSource(doc.body.innerHTML);
-  const used = new Set(
-    [...markup.matchAll(/class="([^"]*)"/g)].flatMap((match) => match[1]?.split(/\s+/) ?? []),
-  );
-  const stylesheet = rules.filter((rule) => {
-    const selector = /^\.style-\d+\s*\{/.exec(rule)?.[0];
-    if (!selector) return true;
-    const className = selector.slice(1, selector.indexOf(" "));
-    return used.has(className);
-  });
-  return {
-    markup,
-    stylesheet: formatCss(stylesheet.join("\n")),
-  };
-}
-
-function joinHtmlCss(markup: string, stylesheet: string): string {
-  const css = stylesheet.trim();
-  const style = css ? `<style>\n${css}\n</style>` : "";
-  return `<!DOCTYPE html><html><head>${style}</head><body>${markup}</body></html>`;
-}
-
-function formatCss(css: string): string {
-  const compact = css.replace(/\/\*[\s\S]*?\*\//g, " ").replace(/\s+/g, " ").trim();
-  let out = "";
-  let depth = 0;
-  let quote: '"' | "'" | null = null;
-  for (let index = 0; index < compact.length; index += 1) {
-    const char = compact[index]!;
-    if (quote) {
-      out += char;
-      if (char === "\\" && compact[index + 1]) {
-        out += compact[index + 1];
-        index += 1;
-      } else if (char === quote) {
-        quote = null;
-      }
-      continue;
-    }
-    if (char === '"' || char === "'") {
-      quote = char;
-      out += char;
-      continue;
-    }
-    if (char === "{") {
-      out = `${out.trimEnd()} {\n${"  ".repeat(depth + 1)}`;
-      depth += 1;
-      continue;
-    }
-    if (char === "}") {
-      depth = Math.max(0, depth - 1);
-      out = `${out.trimEnd()}\n${"  ".repeat(depth)}}\n`;
-      if (depth > 0) out += "  ".repeat(depth);
-      continue;
-    }
-    if (char === ";") {
-      out = `${out.trimEnd()};\n${"  ".repeat(depth)}`;
-      continue;
-    }
-    out += char;
-  }
-  return `${out.replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim()}\n`;
 }
 
 /** Drop @media and @font-face so mobile-only rules are not applied in the editor. */
@@ -1388,82 +1292,6 @@ function emailHtmlToEditorHtml(html: string): string {
 
   const content = doc.body.innerHTML.trim();
   return content || "<p></p>";
-}
-
-const VOID_TAGS = new Set([
-  "area",
-  "base",
-  "br",
-  "col",
-  "embed",
-  "hr",
-  "img",
-  "input",
-  "link",
-  "meta",
-  "source",
-  "track",
-  "wbr",
-]);
-
-/** Preview padding and bidi marks. They are not readable text. */
-const INVISIBLE_CHARS =
-  /[\u00AD\u034F\u061C\u180E\u200B-\u200F\u202A-\u202E\u2060-\u2064\u2066-\u206F\uFEFF]/g;
-
-function visibleText(value: string): string {
-  return value.replace(INVISIBLE_CHARS, "").replace(/\s+/g, " ").trim();
-}
-
-function escapeHtmlText(value: string): string {
-  return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-}
-
-function serializeHtml(node: Node, depth: number): string {
-  if (node.nodeType === Node.TEXT_NODE) {
-    const text = visibleText(node.textContent ?? "");
-    return text ? `${"  ".repeat(depth)}${escapeHtmlText(text)}\n` : "";
-  }
-  if (node.nodeType === Node.COMMENT_NODE) {
-    const text = visibleText(node.textContent ?? "");
-    if (!text || text === "$" || text === "/$" || text === "html" || text === "head" || text === "body") {
-      return "";
-    }
-    return `${"  ".repeat(depth)}<!-- ${text} -->\n`;
-  }
-  if (node.nodeType !== Node.ELEMENT_NODE) return "";
-  const element = node as Element;
-  if (element.tagName === "BODY") {
-    return [...element.childNodes].map((child) => serializeHtml(child, depth)).join("");
-  }
-  if (element.getAttribute("data-skip-in-text") === "true") return "";
-  const tag = element.tagName.toLowerCase();
-  const attrs = [...element.attributes]
-    .filter((attr) => attr.name !== "data-skip-in-text")
-    .map((attr) => ` ${attr.name}="${escapeHtmlText(attr.value).replace(/"/g, "&quot;")}"`)
-    .join("");
-  const pad = "  ".repeat(depth);
-  if (element.classList.contains("envoy-icon-row")) {
-    const icons = [...element.children]
-      .map((child) => serializeHtml(child, 0).trim())
-      .filter(Boolean)
-      .join("");
-    return icons ? `${pad}<${tag}${attrs}>${icons}</${tag}>\n` : "";
-  }
-  if (VOID_TAGS.has(tag)) return `${pad}<${tag}${attrs}>\n`;
-  const children = [...element.childNodes];
-  const onlyText = children.every((child) => child.nodeType === Node.TEXT_NODE);
-  if (onlyText) {
-    const text = visibleText(children.map((child) => child.textContent ?? "").join(""));
-    return text ? `${pad}<${tag}${attrs}>${escapeHtmlText(text)}</${tag}>\n` : "";
-  }
-  const inner = children.map((child) => serializeHtml(child, depth + 1)).join("");
-  if (!inner.trim()) return "";
-  return `${pad}<${tag}${attrs}>\n${inner}${pad}</${tag}>\n`;
-}
-
-function formatHtmlSource(html: string): string {
-  const doc = new DOMParser().parseFromString(html, "text/html");
-  return serializeHtml(doc.body, 0).trim();
 }
 
 function MetaField({

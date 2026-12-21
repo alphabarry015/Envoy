@@ -15,6 +15,7 @@ describe("extractVariables", () => {
         subject: "Hello {{name}}",
         html: "<p>{{amount}}</p><p>{{ name }}</p>",
         text: "{{due_date}}",
+        reactSource: "",
       }),
     ).toEqual(["amount", "due_date", "name"]);
   });

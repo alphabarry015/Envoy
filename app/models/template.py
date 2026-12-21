@@ -33,6 +33,7 @@ class Template(Base):
     alias: Mapped[str] = mapped_column(String(80), nullable=False)
     subject: Mapped[str] = mapped_column(String(998), nullable=False, default="", server_default="")
     html: Mapped[str] = mapped_column(Text, nullable=False, default="", server_default="")
+    react_source: Mapped[str] = mapped_column(Text, nullable=False, default="", server_default="")
     text: Mapped[str] = mapped_column("body_text", Text, nullable=False, default="", server_default="")
     from_name: Mapped[str] = mapped_column(String(120), nullable=False, default="", server_default="")
     from_email: Mapped[str] = mapped_column(String(320), nullable=False, default="", server_default="")

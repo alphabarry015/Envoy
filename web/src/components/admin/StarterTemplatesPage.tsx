@@ -1,131 +1,15 @@
 import { useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import hljs from "highlight.js/lib/core";
-import xml from "highlight.js/lib/languages/xml";
+import typescript from "highlight.js/lib/languages/typescript";
 import { ArrowLeft, Check, CodeXml, Copy } from "lucide-react";
 
-hljs.registerLanguage("xml", xml);
+hljs.registerLanguage("typescript", typescript);
 
 import { BTN_GHOST_SM, BTN_PRIMARY, KICKER } from "../../lib/consoleUi";
 import { STARTER_TEMPLATES, type StarterTemplate } from "../../lib/starterTemplates";
+import { htmlToReactSource } from "../../lib/templateReactSource";
 import { createRemoteTemplate, createTemplate, fetchTemplates } from "../../lib/templates";
-
-const VOID_TAGS = new Set([
-  "area",
-  "base",
-  "br",
-  "col",
-  "embed",
-  "hr",
-  "img",
-  "input",
-  "link",
-  "meta",
-  "source",
-  "track",
-  "wbr",
-]);
-
-const INVISIBLE =
-  /[\u00AD\u034F\u061C\u180E\u200B-\u200F\u202A-\u202E\u2060-\u2064\u2066-\u206F\uFEFF]/g;
-
-function escapeText(value: string): string {
-  return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-}
-
-function readableText(value: string): string {
-  return value.replace(INVISIBLE, "").replace(/\s+/g, " ").trim();
-}
-
-function formatStyle(css: string): string {
-  const compact = css.replace(/\/\*[\s\S]*?\*\//g, " ").replace(/\s+/g, " ").trim();
-  if (!compact) return "";
-  let out = "";
-  let depth = 0;
-  let quote: '"' | "'" | null = null;
-  for (let index = 0; index < compact.length; index += 1) {
-    const char = compact[index] ?? "";
-    if (quote) {
-      out += char;
-      if (char === "\\" ) {
-        out += compact[index + 1] ?? "";
-        index += 1;
-        continue;
-      }
-      if (char === quote) quote = null;
-      continue;
-    }
-    if (char === '"' || char === "'") {
-      quote = char;
-      out += char;
-      continue;
-    }
-    if (char === "{") {
-      out = `${out.trimEnd()} {\n${"  ".repeat(depth + 1)}`;
-      depth += 1;
-      continue;
-    }
-    if (char === "}") {
-      depth = Math.max(0, depth - 1);
-      out = `${out.trimEnd()}\n${"  ".repeat(depth)}}\n${"  ".repeat(depth)}`;
-      continue;
-    }
-    if (char === ";") {
-      out = `${out.trimEnd()};\n${"  ".repeat(depth)}`;
-      continue;
-    }
-    out += char;
-  }
-  return out.replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
-}
-
-function serializeNode(node: Node, depth: number): string {
-  if (node.nodeType === Node.TEXT_NODE) {
-    const text = readableText(node.textContent ?? "");
-    return text ? `${"  ".repeat(depth)}${escapeText(text)}\n` : "";
-  }
-  if (node.nodeType === Node.COMMENT_NODE) {
-    const text = readableText(node.textContent ?? "");
-    if (!text || text === "$" || text === "/$" || text === "html" || text === "head" || text === "body") {
-      return "";
-    }
-    return `${"  ".repeat(depth)}<!-- ${escapeText(text)} -->\n`;
-  }
-  if (node.nodeType !== Node.ELEMENT_NODE) return "";
-  const element = node as Element;
-  if (element.getAttribute("data-skip-in-text") === "true") return "";
-  const tag = element.tagName.toLowerCase();
-  const attrs = [...element.attributes]
-    .filter((attr) => attr.name !== "data-skip-in-text")
-    .map((attr) => ` ${attr.name}="${escapeText(attr.value).replace(/"/g, "&quot;")}"`)
-    .join("");
-  const pad = "  ".repeat(depth);
-  if (tag === "style") {
-    const css = formatStyle(element.textContent ?? "");
-    if (!css) return `${pad}<style></style>\n`;
-    const inner = css
-      .split("\n")
-      .map((line) => `${"  ".repeat(depth + 1)}${line}`)
-      .join("\n");
-    return `${pad}<style>\n${inner}\n${pad}</style>\n`;
-  }
-  if (VOID_TAGS.has(tag)) return `${pad}<${tag}${attrs}>\n`;
-  const children = [...element.childNodes];
-  if (children.every((child) => child.nodeType === Node.TEXT_NODE)) {
-    const text = readableText(children.map((child) => child.textContent ?? "").join(""));
-    return text ? `${pad}<${tag}${attrs}>${escapeText(text)}</${tag}>\n` : "";
-  }
-  const inner = children.map((child) => serializeNode(child, depth + 1)).join("");
-  if (!inner.trim()) return "";
-  return `${pad}<${tag}${attrs}>\n${inner}${pad}</${tag}>\n`;
-}
-
-function formatEmailDocument(html: string): string {
-  const doc = new DOMParser().parseFromString(html, "text/html");
-  const head = [...doc.head.childNodes].map((node) => serializeNode(node, 1)).join("");
-  const body = [...doc.body.childNodes].map((node) => serializeNode(node, 1)).join("");
-  return `<!DOCTYPE html>\n<html>\n  <head>\n${head}  </head>\n  <body>\n${body}  </body>\n</html>\n`;
-}
 
 const GROUPS: { label: string; ids: string[] }[] = [
   {
@@ -188,8 +72,8 @@ export default function StarterTemplatesPage() {
   const selected = visible.find((starter) => starter.id === selectedId) ?? visible[0] ?? null;
   const code = useMemo(() => {
     if (!showCode || !selected) return "";
-    return hljs.highlight(formatEmailDocument(selected.html), {
-      language: "xml",
+    return hljs.highlight(htmlToReactSource(selected.html), {
+      language: "typescript",
       ignoreIllegals: true,
     }).value;
   }, [showCode, selected]);
@@ -209,6 +93,7 @@ export default function StarterTemplatesPage() {
         subject: starter.subject,
         previewText: starter.subject,
         html: starter.html,
+        reactSource: htmlToReactSource(starter.html),
         text: starter.subject,
       });
       navigate(`/console/templates/${created.id}`);
@@ -290,7 +175,7 @@ export default function StarterTemplatesPage() {
               <button
                 type="button"
                 onClick={() => {
-                  void navigator.clipboard.writeText(formatEmailDocument(selected.html)).then(() => {
+                  void navigator.clipboard.writeText(htmlToReactSource(selected.html)).then(() => {
                     setCopied(true);
                     window.setTimeout(() => setCopied(false), 1500);
                   });

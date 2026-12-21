@@ -3,6 +3,7 @@ import * as monaco from "./monacoEditor";
 import editorWorker from "monaco-editor/esm/vs/editor/editor.worker?worker";
 import cssWorker from "monaco-editor/esm/vs/language/css/css.worker?worker";
 import htmlWorker from "monaco-editor/esm/vs/language/html/html.worker?worker";
+import tsWorker from "monaco-editor/esm/vs/language/typescript/ts.worker?worker";
 import { cssDefaults } from "monaco-editor/esm/vs/language/css/monaco.contribution";
 import { htmlDefaults } from "monaco-editor/esm/vs/language/html/monaco.contribution";
 
@@ -10,6 +11,14 @@ self.MonacoEnvironment = {
   getWorker(_workerId, label) {
     if (label === "css" || label === "scss" || label === "less") return new cssWorker();
     if (label === "html" || label === "handlebars" || label === "razor") return new htmlWorker();
+    if (
+      label === "typescript" ||
+      label === "javascript" ||
+      label === "typescriptreact" ||
+      label === "javascriptreact"
+    ) {
+      return new tsWorker();
+    }
     return new editorWorker();
   },
 };

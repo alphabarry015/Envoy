@@ -24,6 +24,7 @@ def _apply(row: Template, payload: TemplateWrite) -> None:
     row.alias = payload.alias
     row.subject = payload.subject
     row.html = payload.html
+    row.react_source = payload.react_source
     row.text = payload.text
     row.from_name = payload.from_name
     row.from_email = payload.from_email
