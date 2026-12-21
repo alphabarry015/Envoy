@@ -79,6 +79,7 @@ import {
   slugAlias,
   updateRemoteTemplate,
 } from "../../lib/templates";
+import { templatePreviewHtml } from "../../lib/templatePreview";
 import {
   ensureReactSource,
   renderReactEmailSource,
@@ -460,7 +461,11 @@ export default function TemplateDetailPage() {
   }
 
   const current = template;
-  const initialContent = (current.document ?? emailHtmlToEditorHtml(current.html)) as Content;
+  const preserveEmailLayout = Boolean(current.reactSource?.trim());
+  const initialContent = (
+    current.document ??
+    emailHtmlToEditorHtml(current.html, { preserveEmailLayout })
+  ) as Content;
 
   function update(patch: Partial<ConsoleTemplate>) {
     setTemplate((item) => (item ? { ...item, ...patch } : item));
@@ -580,14 +585,17 @@ export default function TemplateDetailPage() {
     const rendered = await renderReactEmailSource(source);
     const editor = editorRef.current?.editor;
     if (editor) {
-      editor.commands.setContent(emailHtmlToEditorHtml(rendered.html), { emitUpdate: true });
+      editor.commands.setContent(
+        emailHtmlToEditorHtml(rendered.html, { preserveEmailLayout: true }),
+        { emitUpdate: true },
+      );
       setEmpty(editor.isEmpty);
     }
     update({
       html: rendered.html,
       text: rendered.text,
       reactSource: source,
-      document: editor?.getJSON() ?? null,
+      document: null,
       updatedAt: new Date().toISOString(),
     });
   }
@@ -606,13 +614,20 @@ export default function TemplateDetailPage() {
         text = rendered.text;
         reactSource = codeDraft;
         document = null;
-        editor?.commands.setContent(emailHtmlToEditorHtml(html), { emitUpdate: false });
+        editor?.commands.setContent(emailHtmlToEditorHtml(html, { preserveEmailLayout: true }), {
+          emitUpdate: false,
+        });
       } catch (caught) {
         setSaveError(
           caught instanceof Error ? caught.message : "Could not compile React Email source.",
         );
         return;
       }
+    } else if (current.reactSource?.trim()) {
+      const rendered = await renderReactEmailSource(current.reactSource);
+      html = rendered.html;
+      text = rendered.text;
+      document = null;
     } else {
       const exported = await editorRef.current?.getEmail();
       html = exported?.html ?? html;
@@ -640,20 +655,23 @@ export default function TemplateDetailPage() {
   }
 
   async function openPreview() {
-    if (showCode) {
-      setSaveError(null);
-      try {
-        const rendered = await renderReactEmailSource(codeDraft);
-        setPreviewHtml(rendered.html);
-      } catch (caught) {
-        setSaveError(
-          caught instanceof Error ? caught.message : "Could not compile React Email source.",
-        );
-      }
-      return;
+    setSaveError(null);
+    try {
+      const visualEditorHtml =
+        !showCode && !current.reactSource?.trim()
+          ? ((await editorRef.current?.getEmailHTML()) ?? null)
+          : null;
+      const html = await templatePreviewHtml(current, {
+        showCode,
+        codeDraft,
+        visualEditorHtml,
+      });
+      setPreviewHtml(html);
+    } catch (caught) {
+      setSaveError(
+        caught instanceof Error ? caught.message : "Could not compile React Email source.",
+      );
     }
-    const html = (await editorRef.current?.getEmailHTML()) ?? current.html;
-    setPreviewHtml(html);
   }
 
   async function toggleCode() {
@@ -1248,7 +1266,10 @@ function flattenIconRows(doc: Document) {
   }
 }
 
-function emailHtmlToEditorHtml(html: string): string {
+function emailHtmlToEditorHtml(
+  html: string,
+  options: { preserveEmailLayout?: boolean } = {},
+): string {
   const source = html.trim();
   if (!source) return "<p></p>";
   const doc = new DOMParser().parseFromString(source, "text/html");
@@ -1269,24 +1290,26 @@ function emailHtmlToEditorHtml(html: string): string {
     if (!node.getAttribute("href")) node.setAttribute("href", "#");
   });
 
-  let changed = true;
-  while (changed) {
-    changed = false;
-    for (const table of [...doc.body.querySelectorAll("table")]) {
-      const rows = [
-        ...table.querySelectorAll(":scope > tbody > tr, :scope > tr"),
-      ];
-      const cells = rows.flatMap((row) => [
-        ...row.querySelectorAll(":scope > td, :scope > th"),
-      ]);
-      if (rows.length !== 1 || cells.length !== 1) continue;
-      const cell = cells[0];
-      if (!cell || !table.parentNode) continue;
-      const fragment = doc.createDocumentFragment();
-      while (cell.firstChild) fragment.appendChild(cell.firstChild);
-      table.parentNode.replaceChild(fragment, table);
-      changed = true;
-      break;
+  if (!options.preserveEmailLayout) {
+    let changed = true;
+    while (changed) {
+      changed = false;
+      for (const table of [...doc.body.querySelectorAll("table")]) {
+        const rows = [
+          ...table.querySelectorAll(":scope > tbody > tr, :scope > tr"),
+        ];
+        const cells = rows.flatMap((row) => [
+          ...row.querySelectorAll(":scope > td, :scope > th"),
+        ]);
+        if (rows.length !== 1 || cells.length !== 1) continue;
+        const cell = cells[0];
+        if (!cell || !table.parentNode) continue;
+        const fragment = doc.createDocumentFragment();
+        while (cell.firstChild) fragment.appendChild(cell.firstChild);
+        table.parentNode.replaceChild(fragment, table);
+        changed = true;
+        break;
+      }
     }
   }
 
