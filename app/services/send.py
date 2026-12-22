@@ -18,6 +18,7 @@ from app.providers import EmailProviderError
 from app.services.realtime import publish as realtime_publish
 from app.providers.factory import get_email_router_async
 from app.schemas.email import EmailSendRequest
+from app.services.template_send import TemplateSendError, resolve_template_send
 from app.services.webhooks import deliver_user_event
 
 _UNCOUNTED = (EmailStatus.FAILED, EmailStatus.SUPPRESSED)
@@ -52,6 +53,18 @@ async def accept_send(db: AsyncSession, api_key: ApiKey, payload: EmailSendReque
     if user is None or not user.is_active:
         raise SendError(401, "Account is not active.")
 
+    log_subject = payload.subject or ""
+    log_html = payload.html
+    log_text = payload.text
+    if payload.template:
+        try:
+            rendered = await resolve_template_send(db, user_id=user.id, payload=payload)
+        except TemplateSendError as exc:
+            raise SendError(exc.status_code, exc.detail) from exc
+        log_subject = rendered.log_subject
+        log_html = rendered.log_html
+        log_text = rendered.log_text
+
     from_address, domain = await _choose_sender(db, user, payload.from_address)
     payload.from_address = from_address
     if not payload.reply_to:
@@ -85,9 +98,9 @@ async def accept_send(db: AsyncSession, api_key: ApiKey, payload: EmailSendReque
         to_addresses=list(payload.to),
         cc_addresses=list(payload.cc) if payload.cc else None,
         bcc_addresses=list(payload.bcc) if payload.bcc else None,
-        subject=payload.subject,
-        html=payload.html,
-        text_body=payload.text,
+        subject=log_subject,
+        html=log_html,
+        text_body=log_text,
         status=status,
         error_message=f"Suppressed: {', '.join(suppressed)}" if suppressed else None,
         sent_at=now if status == EmailStatus.SENT else None,
@@ -101,7 +114,7 @@ async def accept_send(db: AsyncSession, api_key: ApiKey, payload: EmailSendReque
             db,
             user.id,
             "email.suppressed",
-            {"email_id": str(log.id), "message_id": log.message_id, "ses_message_id": None},
+            {"email_id": str(log.id), "message_id": log.message_id, "ses_message_id": None, "template": payload.template},
         )
         raise SendError(422, f"Suppressed recipients: {', '.join(suppressed)}")
 
@@ -110,7 +123,7 @@ async def accept_send(db: AsyncSession, api_key: ApiKey, payload: EmailSendReque
             db,
             user.id,
             "email.sent",
-            {"email_id": str(log.id), "message_id": log.message_id, "ses_message_id": None},
+            {"email_id": str(log.id), "message_id": log.message_id, "ses_message_id": None, "template": payload.template},
         )
     return log
 
@@ -153,6 +166,7 @@ async def perform_provider_send(log_id: UUID, payload: EmailSendRequest) -> Emai
                 "message_id": log.message_id,
                 "provider": log.provider,
                 "ses_message_id": None,
+                "template": payload.template,
             }
             await deliver_user_event(db, log.user_id, "email.failed", failed_payload)
             await realtime_publish(log.user_id, "email.failed", failed_payload)
@@ -169,6 +183,7 @@ async def perform_provider_send(log_id: UUID, payload: EmailSendRequest) -> Emai
             "message_id": log.message_id,
             "provider": log.provider,
             "ses_message_id": log.ses_message_id,
+            "template": payload.template,
         }
         await deliver_user_event(db, log.user_id, "email.sent", sent_payload)
         await realtime_publish(log.user_id, "email.sent", sent_payload)

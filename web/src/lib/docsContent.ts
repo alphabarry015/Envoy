@@ -393,14 +393,27 @@ Content-Type: application/json`,
         heading: "Body",
         rows: [
           ["to", "Required. One address or a list"],
-          ["subject", "Required. 1–998 characters, no line breaks"],
-          ["html / text", "At least one is required"],
+          ["subject", "Required for raw html/text. Optional override with template"],
+          ["html / text", "At least one is required without template"],
+          ["template", "Optional published template slug, for example azence-otp-fr"],
+          ["variables", "Values for {{variable}} placeholders when template is used"],
           ["from", "Optional. email or Name <email>, on a verified domain"],
           ["cc, bcc", "Optional. Address or list"],
           ["reply_to", "Optional. Up to 5 addresses"],
           ["attachments", "Up to 10 × {filename, content (Base64), content_type}"],
-          ["tags", "Optional string map, stored with the log"],
+          ["tags", "Optional string map accepted with the request"],
         ],
+      },
+      {
+        heading: "Send a published template by slug",
+        paragraphs: [
+          "Send template plus variables instead of html/text. Envoy resolves the slug only inside the API key account, refuses drafts and unknown slugs, substitutes variables in subject, html and text, escapes values inserted into html, and uses the template subject, sender and reply-to unless the request overrides them. A missing variable without a non-empty fallback is refused before queueing. Extra variables are ignored. Variable values are not stored in the email log or webhook payload; the log keeps the {{variable}} placeholders and the response/webhooks carry the template slug.",
+        ],
+        code: `{
+  "to": ["client@example.com"],
+  "template": "azence-otp-fr",
+  "variables": {"prenom": "Alpha", "code": "123456", "duree_minutes": 10}
+}`,
       },
       {
         heading: "Limits",
@@ -421,7 +434,7 @@ Content-Type: application/json`,
       {
         heading: "Answer and status",
         items: [
-          "202 {message_id, status}. status is queued, or sent when the send finished inside the request (serverless hosting).",
+          "202 {message_id, status, template}. template is the slug used, or null for raw html/text. status is queued, or sent when the send finished inside the request (serverless hosting).",
           "Sandbox key: 202 with status sent. No tool is called.",
           "A suppressed recipient: the log is written as suppressed, then 422 \"Suppressed recipients: …\". No quota used.",
           "Tool failure: the next tool is tried. If all fail, the log becomes failed with the error text.",
@@ -487,7 +500,7 @@ Content-Type: application/json`,
       {
         heading: "Variables",
         paragraphs: [
-          "Write {{first_name}} in the subject or body. Each variable has a type (string, number, date) and a fallback used when no value is given. Names use letters, numbers and _ and cannot start with a number.",
+          "Write {{first_name}} in the subject or body. Each variable has a type (string, number, date) and an optional non-empty fallback used when no value is given. Names use letters, numbers and _ and cannot start with a number. Publish the template, then send it from your backend with POST /send, template set to its alias slug, and variables set to the values.",
         ],
       },
       {
@@ -516,6 +529,7 @@ Content-Type: application/json`,
     bullets: [
       "Visual blocks or React Email TSX",
       "{{variable}} with typed fallbacks",
+      "Published templates can be sent by alias slug with variables",
       "CSS is inlined for mail clients",
       "The code editor loads only when opened",
     ],
@@ -749,7 +763,8 @@ curl -sS -X POST \${ENVOY_API_URL:-https://envoy.example.com/api/v1}/send \\
     "text": "If you read this, /send works.",
     "reply_to": "support@example.com"
   }'
-# 202 {"message_id":"…","status":"queued"}`,
+# 202 {"message_id":"…","status":"queued","template":null}
+# Template alternative: {"to":["client@example.com"],"template":"azence-otp-fr","variables":{"prenom":"Alpha","code":"123456","duree_minutes":10}}`,
     python: `import os
 import httpx
 
@@ -936,7 +951,8 @@ print(r.status_code, r.json())`,
     html: "<p>Your invoice is paid.</p>",
   }),
 });
-// 202 { message_id, status }
+// 202 { message_id, status, template }
+// Template alternative: body { to: ["client@example.com"], template: "azence-otp-fr", variables: { prenom: "Alpha", code: "123456", duree_minutes: 10 } }
 console.log(res.status, await res.json());`,
   },
   providers: {

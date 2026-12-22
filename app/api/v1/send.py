@@ -42,4 +42,8 @@ async def send_email(
             status_value = await perform_provider_send(log.id, payload) or log.status
         else:
             background_tasks.add_task(perform_provider_send, log.id, payload)
-    return EmailSendResponse(message_id=log.message_id, status=status_value.value)
+    return EmailSendResponse(
+        message_id=log.message_id,
+        status=status_value.value,
+        template=payload.template,
+    )
