@@ -415,6 +415,8 @@ export default function TemplateDetailPage() {
   const [template, setTemplate] = useState<ConsoleTemplate | null>(null);
   const [loading, setLoading] = useState(true);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [saveSuccess, setSaveSuccess] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
   const [empty, setEmpty] = useState(true);
   const [showCode, setShowCode] = useState(false);
   const [codeDraft, setCodeDraft] = useState("");
@@ -435,6 +437,9 @@ export default function TemplateDetailPage() {
     setShowCode(false);
     setCodeDraft("");
     setDirty(false);
+    setSaveError(null);
+    setSaveSuccess(null);
+    setSaving(false);
     setPreviewHtml(null);
     savedDocument.current = null;
     setVariableMenu(false);
@@ -473,7 +478,10 @@ export default function TemplateDetailPage() {
     const changed = (Object.keys(patch) as (keyof ConsoleTemplate)[]).some(
       (key) => template[key] !== patch[key],
     );
-    if (changed) setDirty(true);
+    if (changed) {
+      setDirty(true);
+      setSaveSuccess(null);
+    }
   }
 
   function rememberCaret() {
@@ -601,14 +609,17 @@ export default function TemplateDetailPage() {
   }
 
   async function persist(status: TemplateStatus) {
-    const editor = editorRef.current?.editor;
-    let html = current.html;
-    let text = current.text;
-    let reactSource = current.reactSource;
-    let document = editor?.getJSON() ?? current.document;
-    if (showCode) {
-      setSaveError(null);
-      try {
+    if (saving) return;
+    setSaving(true);
+    setSaveError(null);
+    setSaveSuccess(null);
+    try {
+      const editor = editorRef.current?.editor;
+      let html = current.html;
+      let text = current.text;
+      let reactSource = current.reactSource;
+      let document = editor?.getJSON() ?? current.document;
+      if (showCode) {
         const rendered = await renderReactEmailSource(codeDraft);
         html = rendered.html;
         text = rendered.text;
@@ -617,40 +628,39 @@ export default function TemplateDetailPage() {
         editor?.commands.setContent(emailHtmlToEditorHtml(html, { preserveEmailLayout: true }), {
           emitUpdate: false,
         });
-      } catch (caught) {
-        setSaveError(
-          caught instanceof Error ? caught.message : "Could not compile React Email source.",
-        );
-        return;
+      } else if (current.reactSource?.trim()) {
+        const rendered = await renderReactEmailSource(current.reactSource);
+        html = rendered.html;
+        text = rendered.text;
+        document = null;
+      } else {
+        const exported = await editorRef.current?.getEmail();
+        html = exported?.html ?? html;
+        text = exported?.text ?? text;
       }
-    } else if (current.reactSource?.trim()) {
-      const rendered = await renderReactEmailSource(current.reactSource);
-      html = rendered.html;
-      text = rendered.text;
-      document = null;
-    } else {
-      const exported = await editorRef.current?.getEmail();
-      html = exported?.html ?? html;
-      text = exported?.text ?? text;
-    }
-    const nextTemplate: ConsoleTemplate = {
-      ...current,
-      name: current.name.trim() || "Untitled Template",
-      html,
-      text,
-      reactSource,
-      document,
-      status,
-      updatedAt: new Date().toISOString(),
-    };
-    setSaveError(null);
-    try {
+      const nextTemplate: ConsoleTemplate = {
+        ...current,
+        name: current.name.trim() || "Untitled Template",
+        html,
+        text,
+        reactSource,
+        document,
+        status,
+        updatedAt: new Date().toISOString(),
+      };
       const saved = await updateRemoteTemplate(nextTemplate);
       if (editor) savedDocument.current = JSON.stringify(editor.getJSON());
       setTemplate(saved);
       setDirty(false);
+      setSaveSuccess(
+        saved.status === "published" ? "Template published." : "Template saved as draft.",
+      );
     } catch (caught) {
-      setSaveError(caught instanceof Error ? caught.message : "Could not save this template.");
+      setSaveError(
+        caught instanceof Error ? caught.message : "Could not save this template.",
+      );
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -739,6 +749,15 @@ export default function TemplateDetailPage() {
             className="max-w-[9rem] min-w-0 bg-transparent text-sm text-neutral-950 outline-none placeholder:text-neutral-400 sm:max-w-56 [field-sizing:content]"
             placeholder="Untitled"
           />
+          <span
+            className={`ml-2 shrink-0 rounded-full px-2 py-0.5 text-xs font-medium ${
+              current.status === "published"
+                ? "bg-emerald-50 text-emerald-700"
+                : "bg-neutral-100 text-neutral-600"
+            }`}
+          >
+            {current.status === "published" ? "Published" : "Draft"}
+          </span>
         </div>
         <div className="ml-auto flex items-center gap-2">
           <button
@@ -750,15 +769,29 @@ export default function TemplateDetailPage() {
           </button>
           <button
             type="button"
+            disabled={saving || (!dirty && current.status === "published")}
             onClick={() => void persist(dirty ? current.status : "published")}
-            className={`${BTN_PRIMARY} px-4 py-2`}
+            className={`${BTN_PRIMARY} px-4 py-2 disabled:cursor-not-allowed disabled:opacity-60`}
           >
-            {dirty ? "Save" : "Publish"}
+            {saving
+              ? dirty
+                ? "Saving…"
+                : "Publishing…"
+              : dirty
+                ? "Save"
+                : current.status === "published"
+                  ? "Published"
+                  : "Publish"}
           </button>
         </div>
       </header>
       {saveError ? (
         <p className="border-b border-red-200 bg-red-50 px-5 py-2 text-sm text-red-700">{saveError}</p>
+      ) : null}
+      {saveSuccess ? (
+        <p className="border-b border-emerald-200 bg-emerald-50 px-5 py-2 text-sm text-emerald-700">
+          {saveSuccess}
+        </p>
       ) : null}
 
       {showCode ? (
