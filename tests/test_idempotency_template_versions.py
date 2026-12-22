@@ -379,3 +379,14 @@ async def test_draft_alias_is_not_live_before_publish() -> None:
         )
 
     assert getattr(caught.value, "status_code", None) == 404
+
+
+async def test_console_test_quota_without_api_key() -> None:
+    user = SimpleNamespace(
+        id=uuid.uuid4(),
+        daily_send_quota=100,
+        monthly_send_quota=1000,
+    )
+    db = QueueSession(execute_values=[(0, 0, 0, 0)])
+
+    await send_service._enforce_quota(db, user, None)  # type: ignore[arg-type]

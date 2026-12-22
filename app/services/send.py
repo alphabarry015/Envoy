@@ -367,17 +367,21 @@ async def _enforce_quota(db: AsyncSession, user: User, api_key: ApiKey | None) -
     day_start = now.replace(hour=0, minute=0, second=0, microsecond=0)
     month_start = day_start.replace(day=1)
     counted = and_(EmailLog.status.notin_(_UNCOUNTED), EmailLog.kind.in_(("api", "template_test")))
+    api_key_id = api_key.id if api_key is not None else None
+    owner_filter = EmailLog.user_id == user.id
+    if api_key_id is not None:
+        owner_filter = or_(owner_filter, EmailLog.api_key_id == api_key_id)
     row = (
         await db.execute(
             select(
                 func.count().filter(EmailLog.user_id == user.id, EmailLog.created_at >= day_start),
                 func.count().filter(EmailLog.user_id == user.id, EmailLog.created_at >= month_start),
                 func.count().filter(
-                    EmailLog.api_key_id == (api_key.id if api_key is not None else None),
+                    EmailLog.api_key_id == api_key_id,
                     EmailLog.created_at >= day_start,
                 ),
                 func.count().filter(
-                    EmailLog.api_key_id == (api_key.id if api_key is not None else None),
+                    EmailLog.api_key_id == api_key_id,
                     EmailLog.created_at >= month_start,
                 ),
             )
@@ -385,7 +389,7 @@ async def _enforce_quota(db: AsyncSession, user: User, api_key: ApiKey | None) -
             .where(
                 counted,
                 EmailLog.created_at >= month_start,
-                or_(EmailLog.user_id == user.id, EmailLog.api_key_id == api_key.id),
+                owner_filter,
             )
         )
     ).one()
@@ -393,8 +397,8 @@ async def _enforce_quota(db: AsyncSession, user: User, api_key: ApiKey | None) -
     checks = (
         (user.daily_send_quota, user_day),
         (user.monthly_send_quota, user_month),
-        (api_key.daily_quota, key_day),
-        (api_key.monthly_quota, key_month),
+        (api_key.daily_quota if api_key is not None else None, key_day),
+        (api_key.monthly_quota if api_key is not None else None, key_month),
     )
     for limit, count in checks:
         if limit is not None and count >= limit:

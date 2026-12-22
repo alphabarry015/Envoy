@@ -19,6 +19,9 @@ class FakeResult:
     def scalar_one_or_none(self) -> object:
         return self.value
 
+    def one(self) -> object:
+        return self.value
+
     def scalars(self) -> "FakeResult":
         return self
 

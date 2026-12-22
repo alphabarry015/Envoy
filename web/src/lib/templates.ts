@@ -128,11 +128,23 @@ type TemplatePayload = {
 async function readError(response: Response, fallback: string): Promise<string> {
   try {
     const body = (await response.json()) as { detail?: unknown };
-    if (typeof body.detail === "string") return body.detail;
+    if (typeof body.detail === "string" && body.detail.trim()) return body.detail;
+    if (Array.isArray(body.detail)) {
+      const messages = body.detail.flatMap((item) => {
+        if (!item || typeof item !== "object") return [];
+        const record = item as { loc?: unknown; msg?: unknown };
+        if (typeof record.msg !== "string" || !record.msg.trim()) return [];
+        const field = Array.isArray(record.loc)
+          ? record.loc.filter((part) => part !== "body").join(".")
+          : "";
+        return [field ? `${field}: ${record.msg}` : record.msg];
+      });
+      if (messages.length > 0) return messages.join(" ");
+    }
   } catch {
     /* réponse non JSON */
   }
-  return fallback;
+  return `${fallback} (HTTP ${response.status})`;
 }
 
 function fromPayload(row: TemplatePayload): ConsoleTemplate {
