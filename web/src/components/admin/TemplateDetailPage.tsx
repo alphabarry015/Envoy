@@ -719,7 +719,7 @@ export default function TemplateDetailPage() {
 
   return (
     <div className="envoy-template-editor relative flex h-full min-h-0 flex-col bg-white text-neutral-950">
-      <header className="flex shrink-0 flex-wrap items-center gap-3 border-b border-neutral-200 bg-white px-3 py-3 text-neutral-950 sm:px-5">
+      <header className="grid shrink-0 grid-cols-[auto_auto] items-center gap-x-2 gap-y-2 border-b border-neutral-200 bg-white px-3 py-3 text-neutral-950 sm:flex sm:flex-wrap sm:gap-3 sm:px-5">
         <Link
           to="/console/templates"
           aria-label="Retour"
@@ -736,7 +736,7 @@ export default function TemplateDetailPage() {
             </span>
           </span>
         </Link>
-        <div className="flex min-w-0 flex-1 items-center text-sm">
+        <div className="col-span-2 row-start-2 flex min-w-0 items-center overflow-hidden text-sm sm:col-span-1 sm:row-auto sm:flex-1">
           <Link to="/console/templates" className="shrink-0 text-neutral-500 hover:text-[#0A4BD6]">
             Templates
           </Link>
@@ -746,11 +746,11 @@ export default function TemplateDetailPage() {
             onChange={(event) => update({ name: event.target.value })}
             aria-label="Template name"
             size={Math.max((current.name || "Untitled").length, 1)}
-            className="max-w-[9rem] min-w-0 bg-transparent text-sm text-neutral-950 outline-none placeholder:text-neutral-400 sm:max-w-56 [field-sizing:content]"
+            className="min-w-0 flex-1 truncate bg-transparent text-sm text-neutral-950 outline-none placeholder:text-neutral-400 sm:max-w-56 sm:flex-none [field-sizing:content]"
             placeholder="Untitled"
           />
           <span
-            className={`ml-2 shrink-0 rounded-full px-2 py-0.5 text-xs font-medium ${
+            className={`ml-2 shrink-0 rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap ${
               current.status === "published"
                 ? "bg-emerald-50 text-emerald-700"
                 : "bg-neutral-100 text-neutral-600"
@@ -759,11 +759,11 @@ export default function TemplateDetailPage() {
             {current.status === "published" ? "Published" : "Draft"}
           </span>
         </div>
-        <div className="ml-auto flex items-center gap-2">
+        <div className="col-start-2 row-start-1 ml-auto flex shrink-0 items-center gap-2 sm:col-auto sm:row-auto">
           <button
             type="button"
             onClick={() => void openPreview()}
-            className={`${BTN_GHOST} px-4 py-2`}
+            className={`${BTN_GHOST} px-3 py-2 sm:px-4`}
           >
             Preview
           </button>
@@ -771,7 +771,7 @@ export default function TemplateDetailPage() {
             type="button"
             disabled={saving || (!dirty && current.status === "published")}
             onClick={() => void persist(dirty ? current.status : "published")}
-            className={`${BTN_PRIMARY} px-4 py-2 disabled:cursor-not-allowed disabled:opacity-60`}
+            className={`${BTN_PRIMARY} px-3 py-2 disabled:cursor-not-allowed disabled:opacity-60 sm:px-4`}
           >
             {saving
               ? dirty
