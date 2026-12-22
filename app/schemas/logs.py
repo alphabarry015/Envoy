@@ -25,6 +25,9 @@ class EmailLogResponse(BaseModel):
     domain: str | None = None
     api_key_prefix: str | None = None
     kind: str = "api"
+    template: str | None = None
+    template_version: int | None = None
+    tags: dict[str, str] = Field(default_factory=dict)
     created_at: datetime
     sent_at: datetime | None = None
 

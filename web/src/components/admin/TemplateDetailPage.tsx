@@ -72,14 +72,21 @@ import {
 import {
   type ConsoleTemplate,
   type TemplateStatus,
+  type TemplateTestResult,
   type TemplateVariable,
+  type TemplateVersion,
   type VariableType,
   extractVariables,
   fetchTemplate,
+  fetchTemplateVersions,
+  rollbackTemplate,
+  sendTemplateTest,
   slugAlias,
+  unpublishTemplate,
   updateRemoteTemplate,
 } from "../../lib/templates";
 import { templatePreviewHtml } from "../../lib/templatePreview";
+import { readSession } from "../../lib/auth";
 import {
   ensureReactSource,
   renderReactEmailSource,
@@ -425,6 +432,9 @@ export default function TemplateDetailPage() {
   const savedDocument = useRef<string | null>(null);
   const [variableMenu, setVariableMenu] = useState(false);
   const [variableModal, setVariableModal] = useState(false);
+  const [testModal, setTestModal] = useState(false);
+  const [versionsModal, setVersionsModal] = useState(false);
+  const [editorRevision, setEditorRevision] = useState(0);
   const [blockMenu, setBlockMenu] = useState(false);
   const [dragEditor, setDragEditor] = useState<{ id: string; editor: Editor } | null>(null);
   const buttonAnchorRef = useRef<HTMLElement | null>(null);
@@ -444,6 +454,8 @@ export default function TemplateDetailPage() {
     savedDocument.current = null;
     setVariableMenu(false);
     setVariableModal(false);
+    setTestModal(false);
+    setVersionsModal(false);
     setBlockMenu(false);
     fetchTemplate(templateId)
       .then((row) => {
@@ -568,7 +580,7 @@ export default function TemplateDetailPage() {
       ...current.variables.filter((item) => item.name !== variable.name),
       variable,
     ].sort((left, right) => left.name.localeCompare(right.name));
-    const next = { ...current, variables, updatedAt: new Date().toISOString() };
+    const next = { ...current, variables, status: "draft" as const, updatedAt: new Date().toISOString() };
     setSaveError(null);
     try {
       const saved = await updateRemoteTemplate(next);
@@ -653,7 +665,11 @@ export default function TemplateDetailPage() {
       setTemplate(saved);
       setDirty(false);
       setSaveSuccess(
-        saved.status === "published" ? "Template published." : "Template saved as draft.",
+        status === "published"
+          ? `Template published${saved.publishedVersion ? ` as version ${saved.publishedVersion}` : ""}.`
+          : saved.publishedVersion
+            ? `Draft saved. Published version ${saved.publishedVersion} is still live.`
+            : "Template saved as draft.",
       );
     } catch (caught) {
       setSaveError(
@@ -756,10 +772,14 @@ export default function TemplateDetailPage() {
                 : "bg-neutral-100 text-neutral-600"
             }`}
           >
-            {current.status === "published" ? "Published" : "Draft"}
+            {current.publishedVersion
+              ? current.hasUnpublishedChanges || dirty
+                ? `Published v${current.publishedVersion} · Draft changes`
+                : `Published v${current.publishedVersion}`
+              : "Draft"}
           </span>
         </div>
-        <div className="col-start-2 row-start-1 ml-auto flex shrink-0 items-center gap-2 sm:col-auto sm:row-auto">
+        <div className="col-start-2 row-start-1 ml-auto flex shrink-0 flex-wrap items-center justify-end gap-2 sm:col-auto sm:row-auto">
           <button
             type="button"
             onClick={() => void openPreview()}
@@ -769,8 +789,25 @@ export default function TemplateDetailPage() {
           </button>
           <button
             type="button"
-            disabled={saving || (!dirty && current.status === "published")}
-            onClick={() => void persist(dirty ? current.status : "published")}
+            onClick={() => setTestModal(true)}
+            className={`${BTN_GHOST} px-3 py-2 sm:px-4`}
+          >
+            Send test
+          </button>
+          <button
+            type="button"
+            onClick={() => setVersionsModal(true)}
+            className={`${BTN_GHOST} px-3 py-2 sm:px-4`}
+          >
+            Versions
+          </button>
+          <button
+            type="button"
+            disabled={
+              saving ||
+              (!dirty && Boolean(current.publishedVersion) && !current.hasUnpublishedChanges)
+            }
+            onClick={() => void persist(dirty ? "draft" : "published")}
             className={`${BTN_PRIMARY} px-3 py-2 disabled:cursor-not-allowed disabled:opacity-60 sm:px-4`}
           >
             {saving
@@ -778,10 +815,12 @@ export default function TemplateDetailPage() {
                 ? "Saving…"
                 : "Publishing…"
               : dirty
-                ? "Save"
-                : current.status === "published"
-                  ? "Published"
-                  : "Publish"}
+                ? "Save draft"
+                : current.hasUnpublishedChanges
+                  ? "Publish changes"
+                  : current.publishedVersion
+                    ? `Published v${current.publishedVersion}`
+                    : "Publish"}
           </button>
         </div>
       </header>
@@ -875,7 +914,7 @@ export default function TemplateDetailPage() {
         </div>
 
         <EmailEditor
-          key={current.id}
+          key={`${current.id}-${editorRevision}`}
           ref={editorRef}
           content={initialContent}
           placeholder=""
@@ -1093,6 +1132,35 @@ export default function TemplateDetailPage() {
       {previewHtml !== null
         ? createPortal(
             <PreviewModal html={previewHtml} onClose={() => setPreviewHtml(null)} />,
+            document.body,
+          )
+        : null}
+      {testModal
+        ? createPortal(
+            <TemplateTestModal
+              template={current}
+              dirty={dirty}
+              onClose={() => setTestModal(false)}
+            />,
+            document.body,
+          )
+        : null}
+      {versionsModal
+        ? createPortal(
+            <TemplateVersionsModal
+              template={current}
+              onClose={() => setVersionsModal(false)}
+              onChanged={(saved) => {
+                setTemplate(saved);
+                setDirty(false);
+                setEditorRevision((value) => value + 1);
+                setSaveSuccess(
+                  saved.publishedVersion
+                    ? `Published version ${saved.publishedVersion} is live.`
+                    : "Template unpublished. External sends are stopped.",
+                );
+              }}
+            />,
             document.body,
           )
         : null}
@@ -1631,6 +1699,344 @@ function VariableModal({
         </div>
       </form>
     </div>
+  );
+}
+
+
+function ModalShell({
+  title,
+  kicker,
+  onClose,
+  children,
+}: {
+  title: string;
+  kicker: string;
+  onClose: () => void;
+  children: ReactNode;
+}) {
+  useEffect(() => {
+    function onKey(event: KeyboardEvent) {
+      if (event.key === "Escape") onClose();
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-end justify-center bg-neutral-950/45 backdrop-blur-[2px] sm:items-center sm:p-6"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        className={`max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-t-sm sm:rounded-sm ${PORTAL_SURFACE}`}
+      >
+        <div className="flex items-center justify-between gap-4 border-b border-neutral-200 px-6 py-5">
+          <div>
+            <p className="font-mono text-[11px] tracking-widest text-[#0A4BD6] uppercase">
+              {kicker}
+            </p>
+            <h2 className="mt-1 text-xl font-semibold tracking-tight text-neutral-950">
+              {title}
+            </h2>
+          </div>
+          <button
+            type="button"
+            aria-label="Close"
+            onClick={onClose}
+            className="inline-flex size-9 shrink-0 items-center justify-center rounded-sm border border-neutral-200 text-neutral-500 hover:border-[#0A4BD6]/30 hover:bg-[#0A4BD6]/5 hover:text-[#0A4BD6]"
+          >
+            <X className="size-4" aria-hidden="true" />
+          </button>
+        </div>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+function TemplateTestModal({
+  template,
+  dirty,
+  onClose,
+}: {
+  template: ConsoleTemplate;
+  dirty: boolean;
+  onClose: () => void;
+}) {
+  const variables = listedVariables(template);
+  const [to, setTo] = useState(readSession()?.email ?? "");
+  const [source, setSource] = useState<"draft" | "published">(
+    template.publishedVersion ? "published" : "draft",
+  );
+  const [values, setValues] = useState<Record<string, string>>({});
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [result, setResult] = useState<TemplateTestResult | null>(null);
+  const [idempotencyKey, setIdempotencyKey] = useState(() => crypto.randomUUID());
+
+  function changed() {
+    setResult(null);
+    setError(null);
+    setIdempotencyKey(crypto.randomUUID());
+  }
+
+  async function submit() {
+    if (!to.trim() || sending) return;
+    setSending(true);
+    setError(null);
+    setResult(null);
+    try {
+      const payload: Record<string, string | number> = {};
+      for (const variable of variables) {
+        const raw = values[variable.name];
+        if (raw === undefined || raw === "") continue;
+        payload[variable.name] =
+          variable.type === "number" && Number.isFinite(Number(raw)) ? Number(raw) : raw;
+      }
+      setResult(
+        await sendTemplateTest(template.id, {
+          to: to.trim(),
+          variables: payload,
+          source,
+          idempotencyKey,
+        }),
+      );
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Could not send this test.");
+    } finally {
+      setSending(false);
+    }
+  }
+
+  return (
+    <ModalShell title="Send test" kicker={template.alias} onClose={onClose}>
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          void submit();
+        }}
+      >
+        <div className="space-y-5 px-6 py-5">
+          {dirty && source === "draft" ? (
+            <p className="rounded-sm border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+              You have unsaved changes. Save the draft first, or test the published version.
+            </p>
+          ) : null}
+          <label className="block">
+            <span className={`mb-2 block ${KICKER}`}>Recipient</span>
+            <input
+              autoFocus
+              type="email"
+              required
+              value={to}
+              onChange={(event) => {
+                setTo(event.target.value);
+                changed();
+              }}
+              className={FIELD_COMPACT}
+              placeholder="you@example.com"
+            />
+          </label>
+          <label className="block">
+            <span className={`mb-2 block ${KICKER}`}>Version to test</span>
+            <select
+              value={source}
+              onChange={(event) => {
+                setSource(event.target.value as "draft" | "published");
+                changed();
+              }}
+              className={FIELD_COMPACT}
+            >
+              <option value="draft">Saved draft</option>
+              <option value="published" disabled={!template.publishedVersion}>
+                {template.publishedVersion
+                  ? `Published version ${template.publishedVersion}`
+                  : "Published version (none)"}
+              </option>
+            </select>
+          </label>
+          {variables.map((variable) => (
+            <label key={variable.name} className="block">
+              <span className={`mb-2 block ${KICKER}`}>{variable.name}</span>
+              <input
+                type={variable.type === "number" ? "number" : variable.type === "date" ? "date" : "text"}
+                value={values[variable.name] ?? ""}
+                onChange={(event) => {
+                  setValues((current) => ({
+                    ...current,
+                    [variable.name]: event.target.value,
+                  }));
+                  changed();
+                }}
+                placeholder={variable.fallback || `{{${variable.name}}}`}
+                className={FIELD_COMPACT}
+              />
+            </label>
+          ))}
+          {error ? (
+            <p className="rounded-sm border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+              {error}
+            </p>
+          ) : null}
+          {result ? (
+            <p className="rounded-sm border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+              Test {result.status}
+              {result.templateVersion ? ` with published version ${result.templateVersion}` : " with the saved draft"}.
+              {result.idempotentReplay ? " This was an idempotent replay, no second mail was sent." : ""}
+            </p>
+          ) : null}
+        </div>
+        <div className="flex flex-wrap justify-end gap-2 border-t border-neutral-200 px-6 py-4">
+          <button type="button" className={BTN_GHOST} onClick={onClose}>
+            Close
+          </button>
+          <button
+            type="submit"
+            className={BTN_PRIMARY}
+            disabled={sending || !to.trim() || (dirty && source === "draft")}
+          >
+            {sending ? "Sending…" : "Send test"}
+          </button>
+        </div>
+      </form>
+    </ModalShell>
+  );
+}
+
+function TemplateVersionsModal({
+  template,
+  onClose,
+  onChanged,
+}: {
+  template: ConsoleTemplate;
+  onClose: () => void;
+  onChanged: (template: ConsoleTemplate) => void;
+}) {
+  const [versions, setVersions] = useState<TemplateVersion[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [acting, setActing] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchTemplateVersions(template.id)
+      .then((rows) => {
+        if (!cancelled) setVersions(rows);
+      })
+      .catch((caught) => {
+        if (!cancelled) {
+          setError(caught instanceof Error ? caught.message : "Could not load versions.");
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [template.id]);
+
+  async function rollback(version: number) {
+    if (!window.confirm(`Republish version ${version}? It will become a new published version.`)) {
+      return;
+    }
+    setActing(`rollback-${version}`);
+    setError(null);
+    try {
+      onChanged(await rollbackTemplate(template.id, version));
+      onClose();
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Could not roll back this template.");
+    } finally {
+      setActing(null);
+    }
+  }
+
+  async function unpublish() {
+    if (!window.confirm("Unpublish this template? External sends by slug will stop.")) return;
+    setActing("unpublish");
+    setError(null);
+    try {
+      onChanged(await unpublishTemplate(template.id));
+      onClose();
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Could not unpublish this template.");
+    } finally {
+      setActing(null);
+    }
+  }
+
+  return (
+    <ModalShell title="Versions" kicker={template.alias} onClose={onClose}>
+      <div className="space-y-4 px-6 py-5">
+        <p className="text-sm text-neutral-500">
+          Saving changes the draft only. Publishing creates an immutable version used by
+          external sends.
+        </p>
+        {error ? (
+          <p className="rounded-sm border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+            {error}
+          </p>
+        ) : null}
+        {loading ? <p className="text-sm text-neutral-500">Loading versions…</p> : null}
+        {!loading && versions.length === 0 ? (
+          <p className="rounded-sm border border-neutral-200 px-4 py-3 text-sm text-neutral-500">
+            No published version yet.
+          </p>
+        ) : null}
+        <ul className="divide-y divide-neutral-200 rounded-sm border border-neutral-200">
+          {versions.map((version) => (
+            <li key={version.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
+              <div className="min-w-0 flex-1">
+                <p className="font-medium text-neutral-950">
+                  Version {version.version}
+                  {version.isPublished ? (
+                    <span className="ml-2 rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-700">
+                      Published
+                    </span>
+                  ) : null}
+                </p>
+                <p className="truncate text-sm text-neutral-500">
+                  {version.subject || "No subject"} ·{" "}
+                  {new Date(version.createdAt).toLocaleString()}
+                </p>
+              </div>
+              {!version.isPublished ? (
+                <button
+                  type="button"
+                  className={BTN_GHOST}
+                  disabled={acting !== null}
+                  onClick={() => void rollback(version.version)}
+                >
+                  {acting === `rollback-${version.version}` ? "Republishing…" : "Rollback"}
+                </button>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      </div>
+      <div className="flex flex-wrap justify-between gap-2 border-t border-neutral-200 px-6 py-4">
+        {template.publishedVersion ? (
+          <button
+            type="button"
+            className={BTN_GHOST}
+            disabled={acting !== null}
+            onClick={() => void unpublish()}
+          >
+            {acting === "unpublish" ? "Unpublishing…" : "Unpublish"}
+          </button>
+        ) : (
+          <span />
+        )}
+        <button type="button" className={BTN_PRIMARY} onClick={onClose}>
+          Close
+        </button>
+      </div>
+    </ModalShell>
   );
 }
 

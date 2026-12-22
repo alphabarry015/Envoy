@@ -70,7 +70,7 @@ export default function EmailDetailPage() {
             </p>
             <h2 className="mt-1 text-xl font-semibold tracking-tight text-neutral-950 md:text-2xl">
               {email.subject}
-              <InviteBadge kind={email.kind} />
+              <InviteBadge kind={email.kind} template={email.template} templateVersion={email.templateVersion} />
             </h2>
           </div>
           <div className="flex flex-wrap items-center gap-2">

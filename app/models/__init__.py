@@ -4,7 +4,7 @@ from app.models.email_log import EmailLog
 from app.models.login_attempt import LoginAttempt
 from app.models.provider_setting import ProviderSetting
 from app.models.suppression import Suppression
-from app.models.template import Template
+from app.models.template import Template, TemplateVersion
 from app.models.user import ApiKey, User
 from app.models.webhook import Webhook
 
@@ -17,6 +17,7 @@ __all__ = [
     "ProviderSetting",
     "Suppression",
     "Template",
+    "TemplateVersion",
     "User",
     "Webhook",
 ]

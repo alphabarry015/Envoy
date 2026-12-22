@@ -5,7 +5,7 @@ from datetime import datetime
 from typing import Any, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
 _ALIAS = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 
@@ -52,5 +52,28 @@ class TemplateResponse(TemplateWrite):
 
     id: UUID
     user_id: UUID
+    published_version: int | None = None
+    latest_version: int | None = None
+    has_unpublished_changes: bool = False
     created_at: datetime
     updated_at: datetime
+
+
+class TemplateVersionResponse(BaseModel):
+    id: UUID
+    template_id: UUID
+    version: int
+    name: str
+    alias: str
+    subject: str
+    variables: list[TemplateVariable]
+    is_published: bool
+    created_at: datetime
+
+
+class TemplateTestSendRequest(BaseModel):
+    to: EmailStr
+    variables: dict[str, object] = Field(default_factory=dict)
+    source: Literal["draft", "published"] = "draft"
+    version: int | None = Field(default=None, ge=1)
+    idempotency_key: str | None = Field(default=None, min_length=1, max_length=200)

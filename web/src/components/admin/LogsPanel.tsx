@@ -149,7 +149,7 @@ export default function LogsPanel() {
                     </td>
                     <td className="truncate px-5 py-4 text-neutral-600">
                       {log.subject}
-                      <InviteBadge kind={log.kind} />
+                      <InviteBadge kind={log.kind} template={log.template} templateVersion={log.templateVersion} />
                     </td>
                     <td className="px-5 py-4">
                       <ProviderBadge provider={log.provider} />

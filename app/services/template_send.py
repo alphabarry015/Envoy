@@ -13,7 +13,7 @@ from email_validator import EmailNotValidError, validate_email
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.template import Template
+from app.models.template import Template, TemplateVersion
 from app.schemas.email import EmailSendRequest, normalize_from_address
 
 _PLACEHOLDER = re.compile(r"{{\s*([A-Za-z_][A-Za-z0-9_]*)\s*}}")
@@ -31,6 +31,9 @@ class TemplateSendError(Exception):
 @dataclass(frozen=True)
 class RenderedTemplateSend:
     template: Template
+    template_id: UUID
+    template_alias: str
+    template_version: int | None
     subject: str
     html: str | None
     text: str | None
@@ -39,7 +42,7 @@ class RenderedTemplateSend:
     log_text: str | None
 
 
-def _declared_variables(template: Template) -> dict[str, dict[str, Any]]:
+def _declared_variables(template: Template | TemplateVersion) -> dict[str, dict[str, Any]]:
     declared: dict[str, dict[str, Any]] = {}
     for item in template.variables or []:
         if not isinstance(item, dict):
@@ -158,37 +161,43 @@ def html_to_text(value: str) -> str:
     return "\n".join(line for line in lines if line).strip()
 
 
-async def resolve_template_send(
-    db: AsyncSession,
-    *,
-    user_id: UUID,
-    payload: EmailSendRequest,
-) -> RenderedTemplateSend:
-    if not payload.template:
-        raise TemplateSendError(422, "Template slug is required.")
-
+async def _published_snapshot(
+    db: AsyncSession, template: Template
+) -> tuple[Template | TemplateVersion, int | None]:
+    if template.published_version is None:
+        if template.status != "published":
+            raise TemplateSendError(422, "Template is not published.")
+        return template, None
     result = await db.execute(
-        select(Template).where(
-            Template.user_id == user_id,
-            Template.alias == payload.template,
+        select(TemplateVersion).where(
+            TemplateVersion.template_id == template.id,
+            TemplateVersion.user_id == template.user_id,
+            TemplateVersion.version == template.published_version,
         )
     )
-    template = result.scalar_one_or_none()
-    if template is None:
-        raise TemplateSendError(404, "Template not found.")
-    if template.status != "published":
-        raise TemplateSendError(422, "Template is not published.")
+    snapshot = result.scalar_one_or_none()
+    if snapshot is None:
+        raise TemplateSendError(422, "Published template version is missing.")
+    return snapshot, snapshot.version
 
-    subject_source = payload.subject if payload.subject is not None else template.subject
-    html_source = template.html or None
-    text_source = template.text or None
+
+def _render_snapshot(
+    *,
+    template: Template,
+    source: Template | TemplateVersion,
+    version: int | None,
+    payload: EmailSendRequest,
+) -> RenderedTemplateSend:
+    subject_source = payload.subject if payload.subject is not None else source.subject
+    html_source = source.html or None
+    text_source = source.text or None
     if not subject_source or not subject_source.strip():
         raise TemplateSendError(422, "Template subject is empty.")
     if not html_source and not text_source:
         raise TemplateSendError(422, "Template body is empty.")
 
-    declared = _declared_variables(template)
-    preview_source = template.preview_text or None
+    declared = _declared_variables(source)
+    preview_source = source.preview_text or None
     if preview_source and html_source and preview_source in html_source:
         preview_source = None
     required = _placeholder_names(subject_source, html_source, text_source, preview_source)
@@ -228,18 +237,18 @@ async def resolve_template_send(
     if log_text is None and log_html:
         log_text = html_to_text(log_html) or None
 
-    if not payload.from_address and template.from_email:
+    if not payload.from_address and source.from_email:
         sender = (
-            f"{template.from_name} <{template.from_email}>"
-            if template.from_name
-            else template.from_email
+            f"{source.from_name} <{source.from_email}>"
+            if source.from_name
+            else source.from_email
         )
         try:
             payload.from_address = normalize_from_address(sender)
         except ValueError:
             raise TemplateSendError(422, "Template sender is invalid.") from None
-    if not payload.reply_to and template.reply_to:
-        reply_source = template.reply_to.strip()
+    if not payload.reply_to and source.reply_to:
+        reply_source = source.reply_to.strip()
         header_match = re.fullmatch(r".*<([^<>]+)>", reply_source)
         if header_match:
             reply_source = header_match.group(1).strip()
@@ -252,12 +261,113 @@ async def resolve_template_send(
     payload.subject = subject
     payload.html = rendered_html
     payload.text = rendered_text
+    payload.template = source.alias
     return RenderedTemplateSend(
         template=template,
+        template_id=template.id,
+        template_alias=source.alias,
+        template_version=version,
         subject=subject,
         html=rendered_html,
         text=rendered_text,
         log_subject=subject_source,
         log_html=log_html,
         log_text=log_text,
+    )
+
+
+async def resolve_template_send(
+    db: AsyncSession,
+    *,
+    user_id: UUID,
+    payload: EmailSendRequest,
+) -> RenderedTemplateSend:
+    if not payload.template:
+        raise TemplateSendError(422, "Template slug is required.")
+
+    result = await db.execute(
+        select(Template).where(
+            Template.user_id == user_id,
+            Template.alias == payload.template,
+        )
+    )
+    template = result.scalar_one_or_none()
+    if template is None:
+        # A draft alias change must not break the currently published slug.
+        version_result = await db.execute(
+            select(TemplateVersion)
+            .join(Template, Template.id == TemplateVersion.template_id)
+            .where(
+                TemplateVersion.user_id == user_id,
+                TemplateVersion.alias == payload.template,
+                Template.published_version == TemplateVersion.version,
+            )
+        )
+        snapshot = version_result.scalar_one_or_none()
+        if snapshot is None:
+            raise TemplateSendError(404, "Template not found.")
+        template = await db.get(Template, snapshot.template_id)
+        if template is None or template.user_id != user_id:
+            raise TemplateSendError(404, "Template not found.")
+        return _render_snapshot(
+            template=template,
+            source=snapshot,
+            version=snapshot.version,
+            payload=payload,
+        )
+
+    source, version = await _published_snapshot(db, template)
+    if source.alias != payload.template:
+        # The draft alias is not live until that draft is published.
+        raise TemplateSendError(404, "Template not found.")
+    return _render_snapshot(
+        template=template,
+        source=source,
+        version=version,
+        payload=payload,
+    )
+
+
+async def resolve_template_test(
+    db: AsyncSession,
+    *,
+    user_id: UUID,
+    template_id: UUID,
+    source_kind: str,
+    version: int | None,
+    payload: EmailSendRequest,
+) -> RenderedTemplateSend:
+    template = await db.get(Template, template_id)
+    if template is None or template.user_id != user_id:
+        raise TemplateSendError(404, "Template not found.")
+    if version is not None:
+        result = await db.execute(
+            select(TemplateVersion).where(
+                TemplateVersion.template_id == template.id,
+                TemplateVersion.user_id == user_id,
+                TemplateVersion.version == version,
+            )
+        )
+        snapshot = result.scalar_one_or_none()
+        if snapshot is None:
+            raise TemplateSendError(404, "Template version not found.")
+        return _render_snapshot(
+            template=template,
+            source=snapshot,
+            version=snapshot.version,
+            payload=payload,
+        )
+    if source_kind == "published":
+        source, published_version = await _published_snapshot(db, template)
+        return _render_snapshot(
+            template=template,
+            source=source,
+            version=published_version,
+            payload=payload,
+        )
+    return _render_snapshot(
+        template=template,
+        source=template,
+        version=None,
+        payload=payload,
     )

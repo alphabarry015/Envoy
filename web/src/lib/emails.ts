@@ -27,7 +27,10 @@ export type ConsoleEmail = {
   method: HttpMethod;
   text: string;
   sentAt: string;
-  kind: "api" | "invite";
+  kind: "api" | "invite" | "template_test";
+  template: string | null;
+  templateVersion: number | null;
+  tags: Record<string, string>;
 };
 
 function emailFromLog(log: ConsoleEmailLog): ConsoleEmail {
@@ -43,6 +46,9 @@ function emailFromLog(log: ConsoleEmailLog): ConsoleEmail {
     text: log.text || "This send has no stored message body.",
     sentAt: log.sentAt ?? log.createdAt,
     kind: log.kind,
+    template: log.template,
+    templateVersion: log.templateVersion,
+    tags: log.tags,
   };
 }
 
@@ -76,6 +82,9 @@ export function filterEmails(
       email.method,
       email.text,
       email.kind,
+      email.template ?? "",
+      email.templateVersion ? `v${email.templateVersion}` : "",
+      ...Object.entries(email.tags).flatMap(([key, value]) => [key, value]),
     ]
       .join(" ")
       .toLowerCase();

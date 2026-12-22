@@ -25,6 +25,9 @@ export type ConsoleTemplate = {
   replyTo: string;
   previewText: string;
   status: TemplateStatus;
+  publishedVersion: number | null;
+  latestVersion: number | null;
+  hasUnpublishedChanges: boolean;
   variables: TemplateVariable[];
   /** TipTap document. Null until the visual editor saves one. */
   document: object | null;
@@ -39,6 +42,9 @@ const EMPTY_META = {
   replyTo: "",
   previewText: "",
   status: "draft" as const,
+  publishedVersion: null,
+  latestVersion: null,
+  hasUnpublishedChanges: false,
   variables: [] as TemplateVariable[],
   document: null,
   reactSource: "",
@@ -111,6 +117,9 @@ type TemplatePayload = {
   reply_to: string;
   preview_text: string;
   status: TemplateStatus;
+  published_version?: number | null;
+  latest_version?: number | null;
+  has_unpublished_changes?: boolean;
   variables: TemplateVariable[];
   document: object | null;
   updated_at: string;
@@ -140,6 +149,9 @@ function fromPayload(row: TemplatePayload): ConsoleTemplate {
     replyTo: row.reply_to,
     previewText: row.preview_text,
     status: row.status,
+    publishedVersion: row.published_version ?? null,
+    latestVersion: row.latest_version ?? null,
+    hasUnpublishedChanges: Boolean(row.has_unpublished_changes),
     variables: row.variables,
     document: row.document,
     updatedAt: row.updated_at,
@@ -219,11 +231,116 @@ function normalize(template: ConsoleTemplate): ConsoleTemplate {
     replyTo: template.replyTo ?? "",
     previewText: template.previewText ?? "",
     status: template.status === "published" ? "published" : "draft",
+    publishedVersion:
+      typeof template.publishedVersion === "number" ? template.publishedVersion : null,
+    latestVersion:
+      typeof template.latestVersion === "number" ? template.latestVersion : null,
+    hasUnpublishedChanges: Boolean(template.hasUnpublishedChanges),
     variables: normalizeVariables(template.variables),
     document:
       template.document && typeof template.document === "object"
         ? template.document
         : null,
     reactSource: typeof template.reactSource === "string" ? template.reactSource : "",
+  };
+}
+
+
+export type TemplateVersion = {
+  id: string;
+  templateId: string;
+  version: number;
+  name: string;
+  alias: string;
+  subject: string;
+  variables: TemplateVariable[];
+  isPublished: boolean;
+  createdAt: string;
+};
+
+type TemplateVersionPayload = {
+  id: string;
+  template_id: string;
+  version: number;
+  name: string;
+  alias: string;
+  subject: string;
+  variables: TemplateVariable[];
+  is_published: boolean;
+  created_at: string;
+};
+
+export async function fetchTemplateVersions(id: string): Promise<TemplateVersion[]> {
+  const response = await templateRequest(`/${id}/versions`, { method: "GET" });
+  if (!response.ok) throw new Error(await readError(response, "Could not load versions."));
+  return ((await response.json()) as TemplateVersionPayload[]).map((row) => ({
+    id: row.id,
+    templateId: row.template_id,
+    version: row.version,
+    name: row.name,
+    alias: row.alias,
+    subject: row.subject,
+    variables: normalizeVariables(row.variables),
+    isPublished: Boolean(row.is_published),
+    createdAt: row.created_at,
+  }));
+}
+
+export async function rollbackTemplate(id: string, version: number): Promise<ConsoleTemplate> {
+  const response = await templateRequest(`/${id}/versions/${version}/rollback`, {
+    method: "POST",
+  });
+  if (!response.ok) throw new Error(await readError(response, "Could not roll back this template."));
+  return fromPayload((await response.json()) as TemplatePayload);
+}
+
+export async function unpublishTemplate(id: string): Promise<ConsoleTemplate> {
+  const response = await templateRequest(`/${id}/unpublish`, { method: "POST" });
+  if (!response.ok) throw new Error(await readError(response, "Could not unpublish this template."));
+  return fromPayload((await response.json()) as TemplatePayload);
+}
+
+export type TemplateTestResult = {
+  messageId: string;
+  status: string;
+  template: string | null;
+  templateVersion: number | null;
+  idempotentReplay: boolean;
+};
+
+export async function sendTemplateTest(
+  id: string,
+  input: {
+    to: string;
+    variables: Record<string, string | number>;
+    source: "draft" | "published";
+    version?: number;
+    idempotencyKey: string;
+  },
+): Promise<TemplateTestResult> {
+  const response = await templateRequest(`/${id}/test-send`, {
+    method: "POST",
+    body: JSON.stringify({
+      to: input.to,
+      variables: input.variables,
+      source: input.source,
+      version: input.version,
+      idempotency_key: input.idempotencyKey,
+    }),
+  });
+  if (!response.ok) throw new Error(await readError(response, "Could not send this test."));
+  const row = (await response.json()) as {
+    message_id: string;
+    status: string;
+    template?: string | null;
+    template_version?: number | null;
+    idempotent_replay?: boolean;
+  };
+  return {
+    messageId: row.message_id,
+    status: row.status,
+    template: row.template ?? null,
+    templateVersion: row.template_version ?? null,
+    idempotentReplay: Boolean(row.idempotent_replay),
   };
 }

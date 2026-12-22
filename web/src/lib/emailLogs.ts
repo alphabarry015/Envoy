@@ -43,8 +43,11 @@ export type ConsoleEmailLog = {
   text: string;
   createdAt: string;
   sentAt: string | null;
-  /** "invite" for invitation emails sent from the console, "api" otherwise. */
-  kind: "api" | "invite";
+  /** "invite" and "template_test" are console sends, "api" otherwise. */
+  kind: "api" | "invite" | "template_test";
+  template: string | null;
+  templateVersion: number | null;
+  tags: Record<string, string>;
 };
 
 type LogPayload = {
@@ -63,7 +66,10 @@ type LogPayload = {
   text: string | null;
   domain: string | null;
   api_key_prefix: string | null;
-  kind?: "api" | "invite";
+  kind?: "api" | "invite" | "template_test";
+  template?: string | null;
+  template_version?: number | null;
+  tags?: Record<string, string> | null;
   created_at: string;
   sent_at: string | null;
 };
@@ -109,7 +115,11 @@ function fromPayload(row: LogPayload): ConsoleEmailLog {
     text: row.text ?? "",
     createdAt: row.created_at,
     sentAt: row.sent_at,
-    kind: row.kind === "invite" ? "invite" : "api",
+    kind:
+      row.kind === "invite" || row.kind === "template_test" ? row.kind : "api",
+    template: row.template ?? null,
+    templateVersion: row.template_version ?? null,
+    tags: row.tags ?? {},
   };
 }
 
@@ -151,6 +161,9 @@ export function filterLogs(
       log.method,
       log.text,
       log.kind,
+      log.template ?? "",
+      log.templateVersion ? `v${log.templateVersion}` : "",
+      ...Object.entries(log.tags).flatMap(([key, value]) => [key, value]),
       ...log.to,
       ...log.cc,
     ]

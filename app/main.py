@@ -16,6 +16,7 @@ from app.core.config import settings
 from app.core.database import SessionLocal, engine, get_db
 from app.services.auth import ensure_bootstrap_admin
 from app.services.dns_watcher import run_dns_watcher
+from app.services.runtime_schema import ensure_runtime_schema
 from app.services.vault import reseal_legacy_secrets
 from app.sql_files import read_sql
 
@@ -29,6 +30,11 @@ logging.basicConfig(
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     logger.info("Starting %s (%s)", settings.app_name, settings.app_env)
+    try:
+        async with SessionLocal() as session:
+            await ensure_runtime_schema(session)
+    except Exception:
+        logger.exception("Could not apply runtime schema 0026")
     if settings.bootstrap_admin_email and settings.bootstrap_admin_password:
         async with SessionLocal() as session:
             await ensure_bootstrap_admin(session)
@@ -70,7 +76,7 @@ _cors_kwargs: dict[str, object] = {
     # Auth uses the Authorization header, never cookies.
     "allow_credentials": False,
     "allow_methods": ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-    "allow_headers": ["Authorization", "Content-Type"],
+    "allow_headers": ["Authorization", "Content-Type", "Idempotency-Key"],
     "max_age": 600,
 }
 if settings.is_development:

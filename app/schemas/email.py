@@ -96,6 +96,7 @@ class EmailSendRequest(BaseModel):
     attachments: list[Attachment] | None = Field(default=None, max_length=10)
     reply_to: list[EmailStr] | None = Field(default=None, max_length=5)
     tags: dict[str, str] | None = None
+    idempotency_key: str | None = Field(default=None, min_length=1, max_length=200)
 
     @field_validator("subject")
     @classmethod
@@ -125,6 +126,30 @@ class EmailSendRequest(BaseModel):
         for name in value:
             if len(name) > 64 or not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", name):
                 raise ValueError("Invalid template variable name.")
+        return value
+
+    @field_validator("idempotency_key")
+    @classmethod
+    def valid_idempotency_key(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        key = value.strip()
+        if not key or any(char.isspace() or ord(char) < 32 for char in key):
+            raise ValueError("Idempotency key must not contain whitespace or control characters.")
+        return key
+
+    @field_validator("tags")
+    @classmethod
+    def valid_tags(cls, value: dict[str, str] | None) -> dict[str, str] | None:
+        if value is None:
+            return None
+        if len(value) > 20:
+            raise ValueError("At most 20 tags are allowed.")
+        for key, item in value.items():
+            if not key or len(key) > 64 or len(item) > 256:
+                raise ValueError("Tag keys must be 1-64 characters and values at most 256.")
+            _no_header_breaks(key)
+            _no_header_breaks(item)
         return value
 
     @field_validator("to", "cc", "bcc", "reply_to", mode="before")
@@ -164,6 +189,8 @@ class EmailSendResponse(BaseModel):
     message_id: str
     status: str = "queued"
     template: str | None = None
+    template_version: int | None = None
+    idempotent_replay: bool = False
 
 
 class SNSNotification(BaseModel):

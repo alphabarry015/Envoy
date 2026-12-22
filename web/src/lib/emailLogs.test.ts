@@ -22,6 +22,9 @@ const sample: ConsoleEmailLog[] = [
     createdAt: new Date().toISOString(),
     sentAt: new Date().toISOString(),
     kind: "api",
+    template: "azence-otp-fr",
+    templateVersion: 2,
+    tags: { flow: "login" },
   },
   {
     id: "2",
@@ -42,6 +45,9 @@ const sample: ConsoleEmailLog[] = [
     createdAt: new Date().toISOString(),
     sentAt: new Date().toISOString(),
     kind: "api",
+    template: null,
+    templateVersion: null,
+    tags: {},
   },
 ];
 
@@ -53,6 +59,12 @@ describe("filterLogs", () => {
   it("searches recipient and subject", () => {
     expect(filterLogs(sample, "invoice", "all")).toHaveLength(1);
     expect(filterLogs(sample, "trap.test", "all")[0]?.messageId).toBe("msg_b");
+  });
+
+  it("searches template slug, version and tags", () => {
+    expect(filterLogs(sample, "azence-otp", "all")).toHaveLength(1);
+    expect(filterLogs(sample, "v2", "all")).toHaveLength(1);
+    expect(filterLogs(sample, "login", "all")).toHaveLength(1);
   });
 
   it("searches the HTTP method", () => {

@@ -387,7 +387,8 @@ Content-Type: application/json`,
           "POST {base}/send where {base} is your deployment’s /api/v1 prefix (e.g. https://envoy.example.com/api/v1/send).",
         ],
         code: `Authorization: Bearer envoy_live_…
-Content-Type: application/json`,
+Content-Type: application/json
+Idempotency-Key: otp-user-123-2026-12-22`,
       },
       {
         heading: "Body",
@@ -401,19 +402,28 @@ Content-Type: application/json`,
           ["cc, bcc", "Optional. Address or list"],
           ["reply_to", "Optional. Up to 5 addresses"],
           ["attachments", "Up to 10 × {filename, content (Base64), content_type}"],
-          ["tags", "Optional string map accepted with the request"],
+          ["tags", "Optional string map stored on the log and returned in webhooks (20 max)"],
+          ["idempotency_key", "Optional retry key; or send the Idempotency-Key header"],
         ],
       },
       {
         heading: "Send a published template by slug",
         paragraphs: [
-          "Send template plus variables instead of html/text. Envoy resolves the slug only inside the API key account, refuses drafts and unknown slugs, substitutes variables in subject, html and text, escapes values inserted into html, and uses the template subject, sender and reply-to unless the request overrides them. A missing variable without a non-empty fallback is refused before queueing. Extra variables are ignored. Variable values are not stored in the email log or webhook payload; the log keeps the {{variable}} placeholders and the response/webhooks carry the template slug.",
+          "Send template plus variables instead of html/text. Envoy resolves the slug only inside the API key account, refuses drafts and unknown slugs, substitutes variables in subject, html and text, escapes values inserted into html, and uses the template subject, sender and reply-to unless the request overrides them. A missing variable without a non-empty fallback is refused before queueing. Extra variables are ignored. Variable values are not stored in the email log or webhook payload; the log keeps the {{variable}} placeholders plus the template slug and published version, and the response/webhooks carry both.",
         ],
         code: `{
   "to": ["client@example.com"],
   "template": "azence-otp-fr",
-  "variables": {"prenom": "Alpha", "code": "123456", "duree_minutes": 10}
+  "variables": {"prenom": "Alpha", "code": "123456", "duree_minutes": 10},
+  "tags": {"flow": "login"},
+  "idempotency_key": "otp-user-123-2026-12-22"
 }`,
+      },
+      {
+        heading: "Idempotent retries",
+        paragraphs: [
+          "Send Idempotency-Key (or idempotency_key in the body) when your app may retry after a network failure. The key is scoped to the API key. Repeating the exact same request returns the original message_id with idempotent_replay: true and does not send, log, webhook or consume quota again. Reusing the same key with a different request returns 409. Use a new key when you intentionally want a new email.",
+        ],
       },
       {
         heading: "Limits",
@@ -434,7 +444,7 @@ Content-Type: application/json`,
       {
         heading: "Answer and status",
         items: [
-          "202 {message_id, status, template}. template is the slug used, or null for raw html/text. status is queued, or sent when the send finished inside the request (serverless hosting).",
+          "202 {message_id, status, template, template_version, idempotent_replay}. template is the slug used, or null for raw html/text. template_version is the published snapshot used. status is queued, or sent when the send finished inside the request (serverless hosting).",
           "Sandbox key: 202 with status sent. No tool is called.",
           "A suppressed recipient: the log is written as suppressed, then 422 \"Suppressed recipients: …\". No quota used.",
           "Tool failure: the next tool is tried. If all fail, the log becomes failed with the error text.",
@@ -512,7 +522,15 @@ Content-Type: application/json`,
           ["html, text", "Body. text is generated from html when empty"],
           ["from_name, from_email, reply_to", "Default sender"],
           ["status", "draft or published"],
+          ["published_version", "Immutable snapshot currently used by external sends"],
+          ["has_unpublished_changes", "True when the saved draft differs from the published snapshot"],
           ["variables", "List of {name, type, fallback}"],
+        ],
+      },
+      {
+        heading: "Drafts, versions and tests",
+        paragraphs: [
+          "Saving edits the draft only. Publishing creates an immutable numbered version, and POST /send always uses that published snapshot, never later draft edits. Rollback copies an old version into a new published version. Unpublish stops external sends while keeping history. In the console, Send test can mail the saved draft, the current published version, or a specific version with sample variables.",
         ],
       },
       {
@@ -521,7 +539,11 @@ Content-Type: application/json`,
           ["GET /templates", "List"],
           ["POST /templates", "Create (201)"],
           ["GET /templates/{id}", "Read"],
-          ["PUT /templates/{id}", "Save"],
+          ["PUT /templates/{id}", "Save draft, or publish when status is published"],
+          ["GET /templates/{id}/versions", "List immutable published versions"],
+          ["POST /templates/{id}/versions/{version}/rollback", "Republish old content as a new version"],
+          ["POST /templates/{id}/unpublish", "Stop external sends by slug"],
+          ["POST /templates/{id}/test-send", "Console test: draft, published or one version"],
           ["DELETE /templates/{id}", "Delete (204)"],
         ],
       },
@@ -530,6 +552,9 @@ Content-Type: application/json`,
       "Visual blocks or React Email TSX",
       "{{variable}} with typed fallbacks",
       "Published templates can be sent by alias slug with variables",
+      "Draft edits stay private until you publish a new version",
+      "Rollback republishes old content without rewriting history",
+      "Send test from the console before publishing",
       "CSS is inlined for mail clients",
       "The code editor loads only when opened",
     ],
@@ -563,7 +588,7 @@ Content-Type: application/json`,
           ["X-Envoy-Timestamp", "Unix seconds when Envoy signed it"],
           ["X-Envoy-Signature", "t=<timestamp>,v1=<hex HMAC-SHA256>"],
         ],
-        code: `{"id":"<delivery uuid>","type":"email.delivered","created_at":"2026-11-08T21:00:00+00:00","data":{"email_id":"…","message_id":"…","provider":"…"}}`,
+        code: `{"id":"<delivery uuid>","type":"email.delivered","created_at":"2026-11-08T21:00:00+00:00","data":{"email_id":"…","message_id":"…","provider":"…","template":"azence-otp-fr","template_version":2,"tags":{"flow":"login"}}}`,
       },
       {
         heading: "Verify every request",
@@ -703,7 +728,7 @@ Content-Type: application/json`,
           ["401", "Missing, expired or revoked token. Wrong API key. Bad webhook signature"],
           ["403", "Admin only, missing scope, domain quota reached, bad SNS signature"],
           ["404", "Not found, or owned by someone else"],
-          ["409", "Already exists (domain, webhook URL, account)"],
+          ["409", "Already exists, or an idempotency key was reused with a different request"],
           ["422", "Validation: unverified sender, suppressed recipient, field errors"],
           ["429", "Send quota exceeded, or too many login attempts"],
           ["502", "A sending tool returned an error"],
@@ -763,7 +788,7 @@ curl -sS -X POST \${ENVOY_API_URL:-https://envoy.example.com/api/v1}/send \\
     "text": "If you read this, /send works.",
     "reply_to": "support@example.com"
   }'
-# 202 {"message_id":"…","status":"queued","template":null}
+# 202 {"message_id":"…","status":"queued","template":null,"template_version":null,"idempotent_replay":false}
 # Template alternative: {"to":["client@example.com"],"template":"azence-otp-fr","variables":{"prenom":"Alpha","code":"123456","duree_minutes":10}}`,
     python: `import os
 import httpx
@@ -951,7 +976,7 @@ print(r.status_code, r.json())`,
     html: "<p>Your invoice is paid.</p>",
   }),
 });
-// 202 { message_id, status, template }
+// 202 { message_id, status, template, template_version, idempotent_replay }
 // Template alternative: body { to: ["client@example.com"], template: "azence-otp-fr", variables: { prenom: "Alpha", code: "123456", duree_minutes: 10 } }
 console.log(res.status, await res.json());`,
   },

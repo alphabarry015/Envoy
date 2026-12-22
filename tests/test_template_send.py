@@ -270,15 +270,21 @@ async def test_accept_send_logs_placeholders_not_variable_values(
     monkeypatch.setattr(send_service, "_suppressed", fake_suppressed)
     monkeypatch.setattr(send_service, "deliver_user_event", fake_deliver)
 
-    payload = make_payload()
-    log = await send_service.accept_send(db, api_key, payload)  # type: ignore[arg-type]
+    payload = make_payload(tags={"flow": "login"})
+    result = await send_service.accept_send(db, api_key, payload)  # type: ignore[arg-type]
+    log = result.log
 
     assert payload.html is not None and "123456" in payload.html
     assert log.html is not None and "{{code}}" in log.html
     assert "123456" not in log.html
     assert "123456" not in log.subject
     assert events[0][0] == "email.sent"
+    assert result.created is True
+    assert log.template_alias == "azence-otp-fr"
+    assert log.template_id == template.id
+    assert log.tags == {"flow": "login"}
     assert events[0][1]["template"] == "azence-otp-fr"
+    assert events[0][1]["tags"] == {"flow": "login"}
     assert "123456" not in str(events)
 
 

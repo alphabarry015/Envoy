@@ -14,6 +14,9 @@ const sample: ConsoleEmail[] = [
     text: "Amount due",
     sentAt: new Date().toISOString(),
     kind: "api",
+    template: "azence-payment-receipt-fr",
+    templateVersion: 3,
+    tags: { order: "A-100" },
   },
   {
     id: "2",
@@ -26,6 +29,9 @@ const sample: ConsoleEmail[] = [
     text: "Thanks",
     sentAt: new Date().toISOString(),
     kind: "api",
+    template: null,
+    templateVersion: null,
+    tags: {},
   },
   {
     id: "3",
@@ -37,7 +43,10 @@ const sample: ConsoleEmail[] = [
     provider: "ses",
     text: "Not sent",
     sentAt: new Date().toISOString(),
-    kind: "api",
+    kind: "template_test",
+    template: "azence-otp-fr",
+    templateVersion: null,
+    tags: { envoy_test: "true" },
   },
 ];
 
@@ -54,6 +63,12 @@ describe("filterEmails", () => {
 
   it("searches recipient and subject", () => {
     expect(filterEmails(sample, "suppression", "all", "all")[0]?.subject).toBe("Retry welcome");
+  });
+
+  it("searches template slug, version and tags", () => {
+    expect(filterEmails(sample, "payment-receipt", "all", "all")[0]?.id).toBe("1");
+    expect(filterEmails(sample, "v3", "all", "all")[0]?.id).toBe("1");
+    expect(filterEmails(sample, "A-100", "all", "all")[0]?.id).toBe("1");
   });
 });
 

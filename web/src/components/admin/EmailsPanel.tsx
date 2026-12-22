@@ -188,7 +188,7 @@ export default function EmailsPanel() {
                     </td>
                     <td className="truncate px-5 py-4 text-neutral-600">
                       {email.subject}
-                      <InviteBadge kind={email.kind} />
+                      <InviteBadge kind={email.kind} template={email.template} templateVersion={email.templateVersion} />
                     </td>
                     <td className="px-5 py-4 font-mono text-xs text-neutral-500">
                       {formatSentAgo(email.sentAt)}

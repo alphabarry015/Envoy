@@ -66,6 +66,10 @@ async def apply_delivery_event(
         "provider": provider,
         "ses_message_id": provider_message_id,
         "email_id": str(log.id) if log is not None else None,
+        "message_id": log.message_id if log is not None else None,
+        "template": log.template_alias if log is not None else None,
+        "template_version": log.template_version if log is not None else None,
+        "tags": dict(log.tags or {}) if log is not None else {},
         "kind": kind,
     }
     if user_id is not None:

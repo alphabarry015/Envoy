@@ -76,7 +76,7 @@ export default function LogDetailPage() {
             </p>
             <h2 className="mt-1 text-xl font-semibold tracking-tight text-neutral-950 md:text-2xl">
               {log.subject}
-              <InviteBadge kind={log.kind} />
+              <InviteBadge kind={log.kind} template={log.template} templateVersion={log.templateVersion} />
             </h2>
           </div>
           <div className="flex flex-wrap items-center gap-2">

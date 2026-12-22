@@ -67,6 +67,9 @@ def _response(
         domain=domain_name,
         api_key_prefix=prefix,
         kind=log.kind,
+        template=log.template_alias,
+        template_version=log.template_version,
+        tags=dict(log.tags or {}),
         created_at=log.created_at,
         sent_at=log.sent_at,
     )
